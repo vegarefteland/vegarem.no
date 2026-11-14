@@ -22,9 +22,11 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261108170125" crossorigin>
-  <link rel="preload" as="image" href="images/projects/06/cover.webp" fetchpriority="high">
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261114230719" crossorigin>
+  <!-- The image covers that come first on the home grid (01, 02 and 04
+       are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="images/projects/05/cover.webp" fetchpriority="high">
   <!-- Geist is self-hosted (see fonts/). No Google Fonts request: one less
        third party, no preconnect round-trip, and the face is under our own
        cache headers. Preloaded because the nav and home page use it on
@@ -115,7 +117,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261108170125";
+    var MANIFEST_V = "20261114230719";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -161,7 +163,7 @@
       background: var(--tag-bg);
       color: var(--tag-fg);
       padding: 8px 16px;
-      border-radius: 100px;
+      border-radius: calc(36px * var(--pill-round));
       font-size: 13.5px;
       font-weight: 400;
       text-decoration: none;
@@ -169,6 +171,17 @@
     }
     .skip-link:focus {
       top: 16px;
+    }
+
+    /* Screen-reader only: in the accessibility tree, not on screen. */
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      margin: -1px; padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     /* ─── Tokens ─────────────────────────────────────────────── */
@@ -182,20 +195,35 @@
       --tag-fg:     #ffffff;
       --tag-border: transparent;
       --nav-bg:     rgba(255, 255, 255, 0.88);
+      /* Corner rounding for every pill and round button, as a share of its
+         height, so a 24px tag and the 42px nav pill have the same feel
+         (0.5 = fully round ends). Each rule multiplies its own height by
+         this — e.g. the nav pill is calc(42px * var(--pill-round)). */
+      --pill-round: 0.333;
+      --pill-h: 30px;   /* height of every small pill and round button (tags, labels, controls) */
       --pill-bg:    rgba(241, 241, 241, 0.72);   /* ≈ #f5f5f5 on the white page — a shade darker */
       --pill-solid: #e7e9ee;
       --sheen:        rgba(0, 0, 0, 0.07);
       --sheen-strong: rgba(0, 0, 0, 0.14);
       --placeholder:#f5f5f5;
       --gap:        6px;
-      --proj-radius: 10px;  /* outer corner rounding of the whole project block */
+      /* Pills sit --inset in from the edge of the media they float on
+         (card labels, arrows, keywords, video and book controls). */
+      --inset: 10px;
+      /* Corners of every image, video and card. Set by eye at 8px — a
+         strict nested-radius match would be pill corner + inset = 20px. */
+      --media-radius: 8px;
+      --proj-radius: var(--media-radius);  /* outer corners of a grouped project block */
       /* Geist, self-hosted — see the @font-face at the top of the file
          and fonts/. Swapping this token is no longer enough on its own:
          a different family needs its own @font-face (or a Google Fonts
          link restored in <head>). */
       --font:       'Geist', system-ui, sans-serif;
       --ease-out:   cubic-bezier(0.22, 1, 0.36, 1);
-      --theme-transition: 350ms ease;
+      /* Nav bar animation (collapse, hide, intro, name ↔ logo). */
+      --nav-ease:   cubic-bezier(0.76, 0, 0.24, 1);   /* ease-in-out quart */
+      --nav-dur:    400ms;
+      --theme-transition: 420ms ease;
     }
 
     [data-theme="dark"] {
@@ -241,10 +269,7 @@
       font-family: var(--font);
       font-size: 16px;
       line-height: 1.5;
-      /* Tightening carried over from IBM Plex Sans, which sets fairly open.
-         Geist is a neo-grotesque and already sets tighter, so this may now
-         be over-tightening — worth judging by eye before keeping it.
-         In em so it scales with type size: the tightening stays proportional
+      /* A touch tighter than Geist's default spacing. In em so it scales with type size: the tightening stays proportional
          on a 30px title and a 12px pill instead of crushing the small text. */
       letter-spacing: -0.012em;
       -webkit-font-smoothing: antialiased;
@@ -281,12 +306,17 @@
       padding: 0;
       border-radius: 50%;
       flex-shrink: 0;
+      /* The button is wider than the icon, and the moon is drawn inset in
+         its box, so without this the pill looked padded more on the icon
+         side. Pulls the visible icon to the same 22px edge as the text pills
+         and the same 18px gap as between links; the click area is unchanged. */
+      margin: 0 -6.5px;
     }
     .theme-toggle svg {
       position: absolute;
       width: 17px;
       height: 17px;
-      transition: opacity 250ms ease, transform 420ms var(--ease-out);
+      transition: opacity 280ms ease, transform 420ms var(--ease-out);
     }
     /* Light mode: moon visible, sun pre-rotated and hidden */
     .theme-toggle .icon-moon  { opacity: 1; transform: translateY(0); }
@@ -340,17 +370,77 @@
     }
 
     /* ─── Top Nav ────────────────────────────────────────────── */
+    /* The top nav is one full-width bar. The three pills inside it are
+       clear and keep their padding; the glass is drawn by ::before.
+
+       Scroll behaviour (see initNavHide): the bar slides up out of view, or
+       on a project page collapses to the left column with just the title.
+       Only compositor-friendly properties animate — transform, opacity and
+       clip-path — never width/left/right, which re-laid-out the bar and
+       repainted its blur every frame and made it stutter. */
     .top-nav {
       position: fixed;
       top: 16px;
       left: 16px;
       right: 16px;
+      height: 42px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       z-index: 200;
+      --bar-radius: calc(42px * var(--pill-round));
+      /* At the end of a project the text column stops being sticky and
+         scrolls up into "View next"; --stick-y (set in initNavHide) moves
+         the bar up with it so it stays attached to the top of the text.
+         Uses translate, not transform, so it tracks the scroll 1:1 without
+         the hide/collapse transition. */
+      translate: 0 var(--stick-y, 0px);
+      transition: transform calc(var(--nav-dur) * 0.8) var(--nav-ease), opacity 280ms ease;
+    }
+    /* The glass sits on its own layer behind the content, so collapsing
+       just clips it instead of resizing anything. */
+    .top-nav::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--pill-bg, var(--nav-bg));
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
+      border-radius: var(--bar-radius);
+      clip-path: inset(0 0 0 0 round var(--bar-radius));
+      transition: clip-path var(--nav-dur) var(--nav-ease), background var(--theme-transition);
+    }
+    .top-nav .nav-pill {
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+    }
 
+    /* Intro on load/refresh: only a pill around the name for a second,
+       then the bar extends out from it (the clip-path transition above).
+       Phones hide the centre pill, so they skip it. */
+    @media (min-width: 601px) {
+      .top-nav.nav-intro::before {
+        clip-path: inset(0 calc(50% - var(--intro-w, 196px) / 2) 0 calc(50% - var(--intro-w, 196px) / 2) round var(--bar-radius));
+      }
+      .top-nav.nav-intro #nav-left,
+      .top-nav.nav-intro #nav-right { opacity: 0; pointer-events: none; transition: none; }
+    }
+
+    /* Hidden (home, archive, about): slides up and fades. */
+    .top-nav.nav-hidden {
+      transform: translateY(calc(-100% - 20px));
+      opacity: 0;
       pointer-events: none;
+    }
+    .top-nav.nav-hidden .nav-pill { pointer-events: none; }
+
+    /* Side pills fade in a beat late, as the glass reaches them (intro). */
+    .top-nav #nav-left, .top-nav #nav-right { transition: opacity 280ms ease 200ms; }
+    .top-nav .nav-pill-center {
+      transition: transform var(--nav-dur) var(--nav-ease), background var(--theme-transition);
     }
 
     .nav-pill-center {
@@ -371,7 +461,7 @@
       backdrop-filter: blur(22px) saturate(1.6);
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
-      border-radius: 100px;
+      border-radius: calc(42px * var(--pill-round));
       padding: 0 21px;
       height: 42px;
       display: flex;
@@ -380,7 +470,7 @@
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
       pointer-events: all;
       white-space: nowrap;
-      transition: background var(--theme-transition), border-color var(--theme-transition), box-shadow 250ms ease;
+      transition: background var(--theme-transition), border-color var(--theme-transition), box-shadow 280ms ease;
     }
 
     /* Flat pills: no outline, no shadow — they read by tone alone
@@ -399,7 +489,6 @@
     [data-theme="dark"] .project-label,
     [data-theme="dark"] .project-arrow,
     [data-theme="dark"] .section-tag,
-    [data-theme="dark"] .customize-btn,
     [data-theme="dark"] .info-btn,
     [data-theme="dark"] .focus-btn {
       border-color: rgba(255, 255, 255, 0.07);
@@ -423,7 +512,7 @@
       grid-template-columns: 0fr;
       min-width: 0;
       overflow: hidden;
-      transition: grid-template-columns 420ms var(--ease-out);
+      transition: grid-template-columns calc(var(--nav-dur) * 0.8) var(--nav-ease);
     }
     .nav-pill-slot > * { min-width: 0; }
 
@@ -452,7 +541,7 @@
        the outgoing one leaves quickly, before its slot closes over it. */
     .nav-pill-logo, .nav-pill-title, .nav-pill-name {
       opacity: 0;
-      transition: opacity 140ms ease;
+      transition: opacity 150ms ease;
     }
     .nav-pill-center:not(.has-title):not(:hover, .show-name) .nav-pill-logo-slot,
     .nav-pill-center.has-title:not(:hover, .show-name) .nav-pill-title-slot,
@@ -461,7 +550,7 @@
     .nav-pill-center.has-title:not(:hover, .show-name) .nav-pill-title,
     .nav-pill-center:is(:hover, .show-name) .nav-pill-name {
       opacity: 1;
-      transition: opacity 260ms ease 160ms;
+      transition: opacity 280ms ease 160ms;
     }
     /* Let the scaled logo spill past its slot while it's open. */
     .nav-pill-center:not(.has-title):not(:hover, .show-name) .nav-pill-logo-slot { overflow: visible; }
@@ -531,7 +620,7 @@
       text-decoration: underline;
       text-decoration-thickness: 1.5px;
       text-underline-offset: 0.18em;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
     }
     .nf-home svg { width: 0.62em; height: 0.62em; flex-shrink: 0; }
     .nf-home:hover { opacity: 0.7; }
@@ -550,8 +639,8 @@
       overflow: hidden;
       cursor: pointer;
       background: var(--placeholder);
-      border-radius: 4px;
-      transition: box-shadow 250ms ease;
+      border-radius: var(--media-radius);
+      transition: box-shadow 280ms ease;
     }
 
     /* LQIP shimmer: subtle sheen across the placeholder while loading.
@@ -595,7 +684,7 @@
       /* Slight base scale so the media bleeds past the rounded, clipped card
          edge — kills the 1px dark seam that shows on the top edge on mobile. */
       transform: scale(1.02);
-      transition: opacity 380ms ease;
+      transition: opacity 420ms ease;
     }
     .project-card.loaded img,
     .project-card.loaded video { opacity: 1; }
@@ -608,8 +697,8 @@
        light backdrop instead of a solid dark one. */
     .project-label {
       position: absolute;
-      top: 12px;
-      left: 12px;
+      top: var(--inset);
+      left: var(--inset);
       background: var(--pill-bg, var(--nav-bg));
       color: var(--pill-ink);
       backdrop-filter: blur(22px) saturate(1.6);
@@ -618,8 +707,11 @@
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
       font-size: 12.5px;
       font-weight: 400;
-      padding: 4px 11px;
-      border-radius: 100px;
+      padding: 0 12px;
+      height: var(--pill-h);
+      display: inline-flex;
+      align-items: center;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       z-index: 2;
       pointer-events: none;
     }
@@ -627,23 +719,23 @@
     /* Arrow – top right (always visible) */
     .project-arrow {
       position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 30px;
-      height: 30px;
+      top: var(--inset);
+      right: var(--inset);
+      width: var(--pill-h);
+      height: var(--pill-h);
       background: var(--pill-bg, var(--nav-bg));
       color: var(--pill-ink);
       backdrop-filter: blur(22px) saturate(1.6);
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 50%;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 2;
       pointer-events: none;
-      transition: transform 250ms var(--ease-out), opacity 250ms ease;
+      transition: transform 280ms var(--ease-out), opacity 280ms ease;
     }
 
     .project-arrow svg {
@@ -651,16 +743,14 @@
       height: 13px;
     }
 
-    /* Keyword pills – bottom left, revealed on hover. Words come from
-       each project's `keywords` in content.js. Same glass
-       as the label above. Each pill rises in a beat after the one before
-       it (--i is its index, set in JS); on the way out they all drop
-       together, so leaving the card doesn't feel like it lags. */
+    /* Keyword pills – bottom left, revealed on hover with a quick fade.
+       Words come from each project's `keywords` in content.js. Same glass
+       as the label above. */
     .project-keywords {
       position: absolute;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
+      left: var(--inset);
+      right: var(--inset);
+      bottom: var(--inset);
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -676,27 +766,23 @@
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
       font-size: 12.5px;
       font-weight: 400;
-      padding: 4px 11px;
-      border-radius: 100px;
+      padding: 0 12px;
+      height: var(--pill-h);
+      display: inline-flex;
+      align-items: center;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       white-space: nowrap;
       opacity: 0;
-      transform: translateY(10px);
-      transition: transform 200ms ease, opacity 160ms ease;
+      transition: opacity 150ms ease;
     }
     [data-theme="dark"] .project-keyword { border-color: rgba(255, 255, 255, 0.07); }
     .project-card:hover .project-keyword,
     .project-card:focus-visible .project-keyword {
       opacity: 1;
-      transform: none;
-      transition: transform 420ms var(--ease-out), opacity 300ms ease;
-      transition-delay: calc(var(--i, 0) * 55ms);
     }
     /* No hover on touch screens, so there's nothing to reveal them there. */
     @media (hover: none) {
       .project-keywords { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .project-keyword { transform: none; }
     }
 
     /* subtle dim overlay on hover to separate label */
@@ -705,7 +791,7 @@
       position: absolute;
       inset: 0;
       background: rgba(0, 0, 0, 0);
-      transition: background 300ms ease;
+      transition: background 280ms ease;
       pointer-events: none;
     }
     .project-card:hover::after {
@@ -719,7 +805,8 @@
     }
 
     .section-tag {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
       background: var(--pill-bg, var(--nav-bg));
       color: var(--pill-ink);
       backdrop-filter: blur(22px) saturate(1.6);
@@ -729,10 +816,11 @@
       font-family: var(--font);
       font-size: 12.5px;
       font-weight: 400;
-      padding: 4px 12px;
-      border-radius: 100px;
+      padding: 0 12px;
+      height: var(--pill-h);
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       margin-bottom: 18px;
-      transition: box-shadow 250ms ease;
+      transition: box-shadow 280ms ease;
     }
 
     .about-bio {
@@ -756,9 +844,6 @@
       line-height: 1.5;
     }
 
-    .entry-name {
-      font-weight: 400;
-    }
     /* "Currently" entries run two lines each, so they need more air between
        them than the one-line software/skills lists. */
     #about-currently .entry + .entry { margin-top: 14px; }
@@ -791,7 +876,7 @@
       font-weight: 300;
       line-height: 1.5;
       color: var(--fg);
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -845,59 +930,7 @@
       justify-content: space-between;
     }
 
-    /* ── Customize popover (easter egg) ───────────────────────── */
-    .customize-wrap {
-      display: inline-block;
-      position: relative;
-      margin-right: 12px;
-    }
-    @media (max-width: 860px) { .customize-wrap { display: none; } }
-    .customize-btn {
-      position: relative;
-      background: var(--pill-bg, var(--nav-bg));
-      color: var(--pill-ink);
-      backdrop-filter: blur(22px) saturate(1.6);
-      -webkit-backdrop-filter: blur(22px) saturate(1.6);
-      border: 1px solid rgba(0, 0, 0, 0.07);
-      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      padding: 3px 10px 3px 8px;
-      font-size: 11px;
-      font-weight: 400;
-      font-family: var(--font);
-      cursor: pointer;
-      overflow: hidden; /* clips the sweep to the pill shape */
-      transition: opacity 180ms ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .customize-btn:hover { opacity: 0.75; }
-    .customize-btn svg { width: 10px; height: 10px; flex-shrink: 0; }
-    .customize-panel {
-      position: fixed;
-      /* `bottom` and `left` set by JS — anchored above the Customize button.
-         Lives at body level (portaled in JS) so the blur isn't trapped inside
-         the about-footer's transform-created stacking context. */
-      background: var(--nav-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(0, 0, 0, 0.07);
-      border-radius: 16px;
-      padding: 14px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
-      z-index: 100;
-      min-width: 190px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      animation: contentIn 220ms var(--ease-out) both;
-    }
-    [data-theme="dark"] .customize-panel,
-    [data-theme="custom"] .customize-panel { border-color: rgba(255, 255, 255, 0.07); }
-    .customize-panel[hidden] { display: none; }
-
-    /* Info button & panel */
+    /* ── Info button & panel (About footer) ─────────────────────── */
     .info-btn {
       background: var(--pill-bg, var(--nav-bg));
       color: var(--pill-ink);
@@ -905,13 +938,14 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      padding: 3px 10px 3px 8px;
-      font-size: 11px;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
+      padding: 0 12px 0 10px;
+      height: var(--pill-h);
+      font-size: 12.5px;
       font-weight: 400;
       font-family: var(--font);
       cursor: pointer;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -940,11 +974,6 @@
     }
     .info-panel[hidden] { display: none; }
 
-    .info-title {
-      font-size: 12.5px;
-      font-weight: 400;
-      color: var(--fg);
-    }
     .info-section {
       display: flex;
       flex-direction: column;
@@ -970,140 +999,6 @@
       opacity: 0.5;
       margin-top: 4px;
     }
-    .customize-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 12.5px;
-      color: var(--nav-fg);
-    }
-    .customize-label {
-      flex: 1;
-      font-weight: 400;
-    }
-    /* Circular swatch — visible against any panel color via a neutral
-       outer ring + inner highlight + soft drop-shadow */
-    .customize-row input[type="color"] {
-      width: 22px;
-      height: 22px;
-      border: none;
-      border-radius: 50%;
-      background: none;
-      cursor: pointer;
-      padding: 0;
-      overflow: hidden;
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.25),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 1px 3px rgba(0, 0, 0, 0.18);
-      transition: transform 180ms var(--ease-out), box-shadow 180ms ease;
-    }
-    .customize-row input[type="color"]:hover {
-      transform: scale(1.08);
-    }
-    .customize-row input[type="color"]:focus-visible {
-      outline: none;
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.25),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 0 0 3px rgba(127, 127, 127, 0.4);
-    }
-    .customize-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-    .customize-row input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
-    .customize-row input[type="color"]::-moz-color-swatch { border: none; border-radius: 50%; }
-    /* Divider above the preset palette and font row */
-    .customize-presets-row,
-    .customize-fonts-row {
-      border-top: 1px solid rgba(127, 127, 127, 0.22);
-      padding-top: 12px;
-      margin-top: 4px;
-    }
-    /* Hint at the bottom of the panel — explains how to leave custom mode */
-    .customize-note {
-      font-size: 10px;
-      color: var(--nav-fg);
-      opacity: 0.55;
-      text-align: center;
-      margin: 0;
-      padding-top: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      line-height: 1;
-    }
-    .customize-note-icon {
-      width: 11px;
-      height: 11px;
-      flex-shrink: 0;
-    }
-    /* Preset palette — small split-color swatches (bg + nav) */
-    .customize-presets {
-      display: flex;
-      gap: 6px;
-    }
-    .preset {
-      width: 18px;
-      height: 18px;
-      border: none;
-      border-radius: 50%;
-      padding: 0;
-      cursor: pointer;
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.25),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 1px 3px rgba(0, 0, 0, 0.18);
-      transition: transform 180ms var(--ease-out);
-    }
-    /* Each swatch previews its own surface, so the choice is readable before
-       it's made. Pill-shaped rather than round like the colour presets —
-       it's a shape choice, not a colour one. */
-    .pill-style {
-      width: 30px;
-      height: 17px;
-      border-radius: 100px;
-      border: 1px solid rgba(0, 0, 0, 0.12);
-      padding: 0;
-      cursor: pointer;
-      opacity: 0.55;
-      transition: opacity 200ms ease, transform 200ms var(--ease-out);
-    }
-    .pill-style:hover { transform: scale(1.12); opacity: 0.85; }
-    .pill-style.active { opacity: 1; box-shadow: 0 0 0 2px var(--fg); }
-    .pill-style:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(127,127,127,0.6); }
-    [data-theme="dark"] .pill-style { border-color: rgba(255, 255, 255, 0.16); }
-
-    .pill-style[data-pill="glass"] {
-      background: var(--pill-bg, rgba(255,255,255,0.62));
-      backdrop-filter: blur(10px) saturate(1.6);
-      -webkit-backdrop-filter: blur(10px) saturate(1.6);
-    }
-    .pill-style[data-pill="liquid"] {
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.08) 45%,
-                                rgba(255,255,255,0.35) 100%),
-        var(--pill-bg, rgba(255,255,255,0.62));
-      box-shadow: inset 0 1px 1px rgba(255,255,255,0.95), inset 0 -1px 1px rgba(255,255,255,0.6);
-    }
-    .pill-style[data-pill="aurora"] {
-      background: radial-gradient(115% 135% at 50% 8%,
-        color-mix(in srgb, var(--pill-solid) 92%, #ffffff) 0%,
-        color-mix(in srgb, var(--pill-solid) 78%, #ffffff) 30%,
-        color-mix(in srgb, var(--pill-solid) 34%, #ffffff) 62%,
-        #ffffff 100%);
-      box-shadow: inset 0 -4px 7px rgba(255,255,255,0.85);
-      border-color: rgba(255,255,255,0.9);
-    }
-
-    .preset:hover { transform: scale(1.12); }
-    .preset:focus-visible {
-      outline: none;
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.25),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 0 0 3px rgba(127, 127, 127, 0.4);
-    }
-
     /* ─── ── ARCHIVE PAGE ──────────────────────────────────────── */
     .archive-intro {
       font-size: 15px;
@@ -1120,38 +1015,6 @@
       position: relative;
     }
 
-    /* Back to top button — fades in at bottom of project pages */
-    .back-to-top {
-      display: none;
-      justify-content: center;
-      padding: 40px 0 20px;
-      margin-left: calc(400px + 40px); /* align with project-right (left col + gap) */
-      opacity: 0;
-      transform: translateY(20px);
-      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .back-to-top.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .back-to-top-btn {
-      background: var(--tag-bg);
-      color: var(--tag-fg);
-      border: 1px solid var(--tag-border);
-      border-radius: 100px;
-      padding: 6px 16px 6px 12px;
-      font-size: 12.5px;
-      font-weight: 400;
-      font-family: var(--font);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: opacity 180ms ease;
-    }
-    .back-to-top-btn:hover { opacity: 0.75; }
-    .back-to-top-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
 
 
     .archive-img {
@@ -1174,9 +1037,9 @@
       width: 100%;
       height: auto;
       display: block;
-      border-radius: 4px;
-      transition: transform 500ms var(--ease-out),
-                  box-shadow 350ms var(--ease-out);
+      border-radius: var(--media-radius);
+      transition: transform 520ms var(--ease-out),
+                  box-shadow 420ms var(--ease-out);
     }
 
     /* Idle wiggle — one image at a time */
@@ -1221,7 +1084,7 @@
       border-radius: 50%;
       /* JS drives transform every frame — disable the generic transform
          transition so it doesn't fight the per-frame writes. */
-      transition: box-shadow 350ms var(--ease-out);
+      transition: box-shadow 420ms var(--ease-out);
     }
 
     /* Project pages still use the old fade-up — defined here so the
@@ -1362,7 +1225,7 @@
       -webkit-backdrop-filter: blur(6px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 250ms ease;
+      transition: opacity 280ms ease;
     }
     .lightbox.open {
       opacity: 1;
@@ -1374,7 +1237,7 @@
       max-width: min(90vw, 1000px);
       max-height: 88vh;
       object-fit: contain;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       filter: drop-shadow(0 24px 60px rgba(0,0,0,0.5));
     }
     #lightbox-color {
@@ -1395,18 +1258,18 @@
       right: 20px;
       width: 36px;
       height: 36px;
-      background: var(--nav-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: var(--pill-bg, var(--nav-bg));
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      color: var(--nav-fg);
+      border-radius: calc(36px * var(--pill-round));
+      color: var(--pill-ink);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: opacity 180ms ease, box-shadow 250ms ease;
+      transition: opacity 200ms ease, box-shadow 280ms ease;
     }
     .lightbox-close:hover { opacity: 0.75; }
     [data-theme="dark"] .lightbox-close { border-color: rgba(255,255,255,0.07); }
@@ -1418,19 +1281,19 @@
       transform: translateY(-50%);
       width: 36px;
       height: 36px;
-      background: var(--nav-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: var(--pill-bg, var(--nav-bg));
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      color: var(--nav-fg);
+      border-radius: calc(36px * var(--pill-round));
+      color: var(--pill-ink);
       display: flex;
       align-items: center;
       justify-content: center;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 250ms ease, box-shadow 250ms ease;
+      transition: opacity 280ms ease, box-shadow 280ms ease;
     }
     .lightbox-prev { left: 20px; }
     .lightbox-next { right: 20px; }
@@ -1459,6 +1322,15 @@
     .project-left {
       position: sticky;
       top: 78px;
+      transition: top var(--nav-dur) var(--nav-ease), min-height var(--nav-dur) var(--nav-ease);
+    }
+    /* While the top bar is scrolled away (body.nav-up, see initNavHide) the
+       text column moves up into its space: 16px from the top, the same
+       margin the bar had. The keyword column grows by the same amount so
+       the keywords stay pinned to the bottom of the screen. */
+    @media (min-width: 861px) {
+      body.nav-up .project-left { top: 16px; }
+      body.nav-up .project-left.has-keywords { min-height: calc(100vh - 16px - 24px); }
     }
 
     /* Keywords (from content.js) pinned to the bottom-left of the screen.
@@ -1510,12 +1382,16 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      background: var(--tag-bg);
-      color: var(--tag-fg);
+      background: var(--pill-bg, var(--nav-bg));
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      color: var(--pill-ink);
       font-size: 12.5px;
       font-weight: 400;
-      padding: 4px 12px 4px 10px;
-      border-radius: 100px;
+      padding: 0 12px 0 10px;
+      height: var(--pill-h);
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       user-select: none;
     }
     .wip-dot {
@@ -1578,7 +1454,7 @@
       text-decoration: underline;
       text-underline-offset: 2px;
       text-decoration-thickness: 1px;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
     }
     .project-desc a:hover { opacity: 0.5; }
     /* Same 11px arrow at the same weight as the About page's contact links.
@@ -1591,14 +1467,6 @@
       vertical-align: baseline;
       margin-left: 3px;
       opacity: 0.45;
-    }
-
-    /* Secondary paragraphs — muted "tools/note" style */
-    .project-desc .desc-note {
-      font-size: 13.5px;
-      line-height: 1.6;
-      color: var(--muted);
-      margin-top: 20px;
     }
 
     /* Divider between description sections */
@@ -1618,7 +1486,7 @@
     .project-hero {
       position: relative;
       width: 100%;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       overflow: hidden;
       -webkit-mask-image: -webkit-radial-gradient(white, black);
       opacity: 0;
@@ -1628,7 +1496,7 @@
 
     .project-img-item {
       position: relative;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       overflow: hidden;
       -webkit-mask-image: -webkit-radial-gradient(white, black);
       opacity: 0;
@@ -1720,16 +1588,16 @@
     .book-count,
     .book-auto {
       position: absolute;
-      bottom: 12px;
+      bottom: var(--inset);
       z-index: 2;
       margin: 0;
-      height: 30px;
+      height: var(--pill-h);
       padding: 0 12px;
       display: flex;
       align-items: center;
-      border-radius: 100px;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       font-family: var(--font);
-      font-size: 12px;
+      font-size: 12.5px;
       font-variant-numeric: tabular-nums;
       color: var(--pill-ink);
       background: var(--pill-bg, var(--nav-bg));
@@ -1745,7 +1613,7 @@
     .book-auto {
       right: 12px;
       cursor: pointer;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
     }
     .book-auto:hover { opacity: 0.75; }
     .book-auto:focus-visible { outline: 2px solid var(--pill-ink); outline-offset: 2px; }
@@ -1769,7 +1637,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       overflow: hidden;
       background: var(--placeholder);
     }
@@ -1910,13 +1778,13 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 50%;
+      border-radius: calc(64px * var(--pill-round));
       cursor: pointer;
       padding: 0;
       z-index: 3;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+      transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
     }
     .video-play svg { width: 22px; height: 22px; display: block; }
 
@@ -1934,8 +1802,8 @@
        offsets would drift every time it was pressed. */
     .video-actions {
       position: absolute;
-      bottom: 12px;
-      right: 12px;
+      bottom: var(--inset);
+      right: var(--inset);
       display: flex;
       align-items: center;
       gap: 6px;
@@ -1948,8 +1816,8 @@
     }
 
     .icon-btn {
-      width: 30px;
-      height: 30px;
+      width: var(--pill-h);
+      height: var(--pill-h);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1960,9 +1828,9 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 50%;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       cursor: pointer;
-      transition: opacity 180ms ease, transform 180ms var(--ease-out);
+      transition: opacity 200ms ease, transform 200ms var(--ease-out);
     }
     .icon-btn svg { width: 14px; height: 14px; display: block; }
     .icon-btn:hover { opacity: 0.75; }
@@ -1975,7 +1843,7 @@
     .video-wrap .volume-wrap {
       opacity: 0;
       pointer-events: none;
-      transition: opacity 260ms var(--ease-out);
+      transition: opacity 280ms var(--ease-out);
     }
     .video-wrap.controls-visible .video-play,
     .video-wrap.controls-visible .video-actions,
@@ -2001,7 +1869,7 @@
      * surface for all of them at once.
      *
      * Built from layered background-images rather than pseudo-elements,
-     * because .customize-btn and .focus-btn already use ::after for their
+     * because .focus-btn already uses ::after for its
      * sheen and would collide. Colours come through --pill-ink so text and
      * icons stay legible on a surface that ignores the theme (aurora).
      * ═══════════════════════════════════════════════════════════════ */
@@ -2018,11 +1886,11 @@
     }
 
     .nav-pill, .project-label, .project-arrow, .section-tag,
-    .customize-btn, .info-btn, .video-play, .icon-btn,
+    .info-btn, .video-play, .icon-btn,
     .mute-btn, .volume-wrap, .focus-btn {
       color: var(--pill-ink);
-      transition: background 320ms var(--ease-out), box-shadow 320ms var(--ease-out),
-                  color 320ms ease, filter 220ms ease;
+      transition: background 280ms var(--ease-out), box-shadow 280ms var(--ease-out),
+                  color 280ms ease, filter 200ms ease;
     }
 
     /* Liquid takes its ink from the PAGE, not from the pill colour.
@@ -2042,13 +1910,12 @@
 
        On top sits a faint iridescent wash that shifts as you approach, which
        is the holographic part. It's a background layer rather than a
-       pseudo-element because .customize-btn and .focus-btn already use
-       ::after for their own sheen. */
+       pseudo-element because .focus-btn already uses ::after for its own
+       sheen. */
     html[data-pill="liquid"] .nav-pill,
     html[data-pill="liquid"] .project-label,
     html[data-pill="liquid"] .project-arrow,
     html[data-pill="liquid"] .section-tag,
-    html[data-pill="liquid"] .customize-btn,
     html[data-pill="liquid"] .info-btn,
     html[data-pill="liquid"] .video-play,
     html[data-pill="liquid"] .icon-btn,
@@ -2075,8 +1942,8 @@
         inset -2px 0 3px -1px rgba(255, 175, 205, 0.42),  /* warm fringe, right */
         inset 0 0 14px rgba(255,255,255,0.26),
         0 8px 26px rgba(0,0,0,0.15);
-      transition: background-position 900ms var(--ease-out), box-shadow 320ms var(--ease-out),
-                  color 320ms ease, filter 220ms ease;
+      transition: background-position 900ms var(--ease-out), box-shadow 280ms var(--ease-out),
+                  color 280ms ease, filter 200ms ease;
     }
 
     /* The refraction only applies where url() backdrop filters are supported;
@@ -2086,7 +1953,6 @@
     html[data-pill="liquid"] .project-label,
     html[data-pill="liquid"] .project-arrow,
     html[data-pill="liquid"] .section-tag,
-    html[data-pill="liquid"] .customize-btn,
     html[data-pill="liquid"] .info-btn,
     html[data-pill="liquid"] .video-play,
     html[data-pill="liquid"] .icon-btn,
@@ -2104,7 +1970,6 @@
     html[data-pill="liquid"] .icon-btn:hover,
     html[data-pill="liquid"] .video-play:hover,
     html[data-pill="liquid"] .info-btn:hover,
-    html[data-pill="liquid"] .customize-btn:hover,
     html[data-pill="liquid"] .focus-btn:hover {
       background-position: 100% 50%, 0 0, 0 0;
     }
@@ -2119,7 +1984,6 @@
     html[data-pill="aurora"] .project-label,
     html[data-pill="aurora"] .project-arrow,
     html[data-pill="aurora"] .section-tag,
-    html[data-pill="aurora"] .customize-btn,
     html[data-pill="aurora"] .info-btn,
     html[data-pill="aurora"] .video-play,
     html[data-pill="aurora"] .icon-btn,
@@ -2143,15 +2007,14 @@
         inset 0 -10px 18px rgba(255,255,255,0.85),   /* the frosted frame */
         inset 0 10px 16px rgba(255,255,255,0.45),
         0 8px 26px color-mix(in srgb, var(--pill-solid) 42%, transparent);
-      transition: background-position 600ms var(--ease-out), box-shadow 320ms var(--ease-out),
-                  color 320ms ease, filter 220ms ease;
+      transition: background-position 520ms var(--ease-out), box-shadow 280ms var(--ease-out),
+                  color 280ms ease, filter 200ms ease;
     }
     html[data-pill="aurora"] .nav-pill:hover,
     html[data-pill="aurora"] .section-tag:hover,
     html[data-pill="aurora"] .icon-btn:hover,
     html[data-pill="aurora"] .video-play:hover,
     html[data-pill="aurora"] .info-btn:hover,
-    html[data-pill="aurora"] .customize-btn:hover,
     html[data-pill="aurora"] .focus-btn:hover { background-position: 50% 55%; }
 
     /* Aurora is solid, so it loses the hairline that only reads on glass. */
@@ -2159,7 +2022,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .nav-pill, .project-label, .project-arrow, .section-tag,
-      .customize-btn, .info-btn, .video-play, .icon-btn,
+      .info-btn, .video-play, .icon-btn,
       .mute-btn, .volume-wrap, .focus-btn { transition: none; }
     }
 
@@ -2193,16 +2056,17 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
       font-size: 12.5px;
       font-family: var(--font);
       font-weight: 400;
-      padding: 5px 11px 5px 8px;
+      padding: 0 12px 0 10px;
+      height: var(--pill-h);
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 5px;
-      transition: background 180ms ease;
+      transition: background 200ms ease;
       z-index: 10;
     }
     .mute-btn:hover { opacity: 0.75; }
@@ -2221,8 +2085,9 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      padding: 5px 11px;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
+      padding: 0 12px;
+      height: var(--pill-h);
       z-index: 10;
     }
 
@@ -2264,7 +2129,7 @@
       border-top: 1px solid var(--border);
       opacity: 0;
       transform: translateY(14px);
-      transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out);
+      transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out);
     }
     .view-next.revealed { opacity: 1; transform: none; }
     .view-next:empty { display: none; }
@@ -2292,14 +2157,15 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.6);
       border: 1px solid rgba(0, 0, 0, 0.07);
       box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-      border-radius: 100px;
-      padding: 4px 9px;
+      border-radius: calc(var(--pill-h) * var(--pill-round));
+      padding: 0 9px;
+      height: var(--pill-h);
       overflow: hidden; /* clips the sweep to the pill shape */
       cursor: pointer;
       opacity: 0;
       animation: contentIn 380ms var(--ease-out) both;
       animation-delay: 120ms;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
     }
     .focus-btn:hover { opacity: 0.7; }
     .focus-btn svg { width: 11px; height: 11px; display: block; }
@@ -2312,7 +2178,7 @@
       background: #000;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 400ms ease;
+      transition: opacity 420ms ease;
     }
     .focus-mode.open {
       opacity: 1;
@@ -2326,18 +2192,18 @@
       z-index: 9999;
       width: 36px;
       height: 36px;
-      border-radius: 100px;
+      border-radius: calc(36px * var(--pill-round));
       border: 1px solid rgba(255,255,255,0.12);
       background: rgba(255,255,255,0.08);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
       color: rgba(255,255,255,0.7);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       opacity: 0;
-      transition: opacity 300ms ease, color 180ms ease;
+      transition: opacity 280ms ease, color 200ms ease;
       pointer-events: none;
     }
     .focus-mode.open .focus-close { opacity: 1; pointer-events: all; }
@@ -2371,7 +2237,7 @@
       width: 100%;
       height: auto;
       display: block;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       user-select: none;
     }
 
@@ -2388,7 +2254,7 @@
       width: 100%;
       height: auto;
       display: block;
-      border-radius: 4px;
+      border-radius: var(--media-radius);
       user-select: none;
     }
 
@@ -2432,7 +2298,6 @@
       .project-left.has-keywords { min-height: 0; }   /* stacked: just follow the text */
       .project-page-keywords { padding-top: 16px; }
       .project-right { padding-right: 0; }
-      .back-to-top { margin-left: 0; }
     }
 
     /* ─── Stagger for project grid ───────────────────────────── */
@@ -2454,21 +2319,6 @@
     }
 
 
-    @keyframes ring {
-      0%   { transform: rotate(0deg); }
-      15%  { transform: rotate(8deg); }
-      32%  { transform: rotate(-7deg); }
-      48%  { transform: rotate(5deg); }
-      62%  { transform: rotate(-4deg); }
-      75%  { transform: rotate(2deg); }
-      88%  { transform: rotate(-1deg); }
-      100% { transform: rotate(0deg); }
-    }
-
-    .project-card:hover .project-arrow svg {
-      animation: ring 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-      transform-origin: center;
-    }
 
   </style>
 </head>
@@ -2568,7 +2418,7 @@
             </div>
             <div class="info-section">
               <p class="info-label">Last Updated</p>
-              <p class="info-text"><!--LAST_UPDATED-->Nov 8. 2026<!--/LAST_UPDATED--></p>
+              <p class="info-text"><!--LAST_UPDATED-->Nov 14. 2026<!--/LAST_UPDATED--></p>
             </div>
             <p class="info-version">v3.2</p>
           </div>
@@ -2657,14 +2507,15 @@
       <div class="video-wrap" id="lightbox-video-wrap" style="display:none">
         <video id="lightbox-video" src="" autoplay loop muted playsinline></video>
       </div>
-      <div id="lightbox-color" style="display:none; width:min(90vw,600px); height:min(90vw,600px); border-radius:6px;"></div>
+      <div id="lightbox-color" style="display:none; width:min(90vw,600px); height:min(90vw,600px);"></div>
     </div>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════════
        FLOATING NAV
        ══════════════════════════════════════════════════════════════ -->
-  <nav class="top-nav" aria-label="Primary navigation">
+  <h1 id="page-heading" class="sr-only">Vegar Efteland Melhus</h1>
+  <nav class="top-nav nav-intro" aria-label="Primary navigation">
     <div class="nav-pill" id="nav-left"></div>
     <div class="nav-pill nav-pill-center show-name">
       <span class="nav-pill-slot nav-pill-logo-slot"><svg class="nav-pill-logo" viewBox="20 155 810 280" aria-hidden="true" focusable="false"><path id="nav-logo-0" d="M296.51,161.83H94.39c-18.6,0-30.87,19.35-22.94,36.17l101.06,214.39c9.14,19.39,36.73,19.39,45.87,0l101.07-214.39c7.93-16.82-4.34-36.17-22.94-36.17Z"/><path id="nav-logo-1" d="M474.87,161.95h-96.99v.02c-9.29-.12-18.62,4.72-23.25,14.52l-101.08,214.27c-7.94,16.82,4.33,36.18,22.93,36.18h202.14c13.89,0,24.24-10.8,25.29-23.27.47-2.1.74-4.28.74-6.52v-205.4h0c0-16.46-13.34-29.79-29.79-29.79Z"/><path id="nav-logo-2" d="M556.98,162.16H750.34A29.79,29.79,0,0,1,780.13,191.95V397.35A29.79,29.79,0,0,1,750.34,427.14H556.98A29.79,29.79,0,0,1,527.19,397.35V191.95A29.79,29.79,0,0,1,556.98,162.16Z"/></svg></span>
@@ -2825,24 +2676,6 @@
     }
 
 
-    // Back to top — observe and reveal when scrolled into view
-    let backToTopObs = null;
-    function initBackToTop() {
-      const el = document.getElementById("back-to-top");
-      if (!el) return;
-      el.style.display = "flex";
-      if (backToTopObs) backToTopObs.disconnect();
-      backToTopObs = new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-          el.classList.toggle("visible", e.isIntersecting);
-        });
-      }, { threshold: 0.1 });
-      backToTopObs.observe(el);
-      el.querySelector(".back-to-top-btn").addEventListener("click", () => {
-        scrollToTop(true);
-      });
-    }
-
     function slugify(str) {
       return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
@@ -2948,7 +2781,7 @@
     }
     aboutEl.addEventListener("click", e => { if (e.target === aboutEl) dismissAbout(); });
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && aboutOpen && !document.querySelector(".info-panel:not([hidden]), .customize-panel:not([hidden])")) dismissAbout();
+      if (e.key === "Escape" && aboutOpen && !document.querySelector(".info-panel:not([hidden])")) dismissAbout();
     });
 
     // `after` runs once the new page is on screen (e.g. to scroll within it).
@@ -3614,9 +3447,14 @@
         el.style.aspectRatio = w + " / " + h;
       }
 
+      // Alt text: the first image is named after the project, the rest are
+      // left empty (same as the non-manifest path below), so a screen
+      // reader announces the project once rather than every image.
+      let mfTitled = false;
       function mfImage(entry, eager) {
         const img = document.createElement("img");
-        img.alt = "";
+        img.alt = mfTitled ? "" : project.title;
+        mfTitled = true;
         img.decoding = "async";
         setBox(img, entry.w, entry.h);
         if (eager) { img.loading = "eager"; img.setAttribute("fetchpriority", "high"); }
@@ -3682,7 +3520,7 @@
           } else {
             const img = mfImage(node, eager);
             item.appendChild(img);
-            item.addEventListener("click", () => openLightbox(img.currentSrc || img.src, "#d4d4d4"));
+            item.addEventListener("click", () => openLightbox(img.currentSrc || img.src, "var(--placeholder)"));
           }
 
           item.classList.add("loaded");
@@ -3741,7 +3579,6 @@
 
         // Height is already correct, so these can appear right away
         lbLoadingActive = false;
-        initBackToTop();
         renderViewNext(project);
       }
 
@@ -3758,7 +3595,7 @@
       const MAX_MISSES = 1;
 
       function loadNextProjectItem() {
-        if (projMisses >= MAX_MISSES) { clearSkeleton(); lbLoadingActive = false; initBackToTop(); renderViewNext(project); return; }
+        if (projMisses >= MAX_MISSES) { clearSkeleton(); lbLoadingActive = false; renderViewNext(project); return; }
         const i = projIndex++;
         const num  = String(i).padStart(2, "0");
         const base = `images/projects/${project.folder}/${num}`;
@@ -3840,7 +3677,7 @@
             item.classList.add("loaded");
             item.dataset.revealIdx = revealIndex++;
             if (projRevealObs) projRevealObs.observe(item);
-            item.addEventListener("click", () => openLightbox(img.src, "#d4d4d4"));
+            item.addEventListener("click", () => openLightbox(img.src, "var(--placeholder)"));
             loadNextProjectItem();
           };
           img.onerror = () => {
@@ -3994,7 +3831,7 @@
           item.classList.add("loaded");
           item.dataset.revealIdx = revealIndex++;
           item.addEventListener("click", () => openLightbox(
-            media.getAttribute("src"), isVid ? "#1a1a1a" : "#d4d4d4",
+            media.getAttribute("src"), isVid ? "#1a1a1a" : "var(--placeholder)",
             isVid ? "video" : "image"));
           rowGrid.appendChild(item);
           if (projRevealObs) projRevealObs.observe(item);
@@ -4107,7 +3944,7 @@
           img.loading = "eager";
           img.decoding = "async";
           item.appendChild(img);
-          item.addEventListener("click", () => openLightbox(img.src, "#d4d4d4"));
+          item.addEventListener("click", () => openLightbox(img.src, "var(--placeholder)"));
           return item;
         }
 
@@ -4154,7 +3991,7 @@
             item.classList.add("loaded");
             item.dataset.revealIdx = revealIndex++;
             item.addEventListener("click", () => openLightbox(
-              media.getAttribute("src"), isVid ? "#1a1a1a" : "#d4d4d4",
+              media.getAttribute("src"), isVid ? "#1a1a1a" : "var(--placeholder)",
               isVid ? "video" : "image"));
             rowGrid.appendChild(item);
             if (projRevealObs) projRevealObs.observe(item);
@@ -4366,6 +4203,20 @@
 
       right.appendChild(makeNavLink("about", "About"));
       right.appendChild(makeNavLink("archive", "Archive"));
+
+      // Browser tab title and the page's (screen-reader) heading follow
+      // the page: "Knurr Display – Vegar Efteland Melhus", etc.
+      const site = SITE.name || "Vegar Efteland Melhus";
+      const nameEl = document.querySelector(".nav-pill-name");
+      if (nameEl && nameEl.textContent !== site) nameEl.textContent = site;
+      let page = "";
+      if (aboutOpen || currentPage === "about") page = "About";
+      else if (currentPage === "project" && currentProject) page = currentProject.title;
+      else if (currentPage === "archive") page = "Archive";
+      else if (currentPage === "404") page = "Page not found";
+      document.title = page ? `${page} – ${site}` : site;
+      const heading = document.getElementById("page-heading");
+      if (heading) heading.textContent = page || site;
     }
 
     /* ════════════════════════════════════════════════════════════════
@@ -4415,11 +4266,12 @@
           card.classList.add("loaded");
         };
         media.src = project.cover;
+        media.setAttribute("aria-hidden", "true");   // named by the card's aria-label
         media.load();
       } else {
         media = document.createElement("img");
         media.src = project.cover;
-        media.alt = project.title;
+        media.alt = "";   // the card's aria-label already names the project
         // NOT lazy: these covers are the home page — lazy-loading the main
         // content just delays it, and a cover that arrives after the cards
         // have faded in has to fade in on its own, which reads as a second animation.
@@ -4443,7 +4295,6 @@
       (project.keywords || []).forEach((word, i) => {
         const pill = document.createElement("span");
         pill.className = "project-keyword";
-        pill.style.setProperty("--i", i);   // drives the stagger
         pill.textContent = word;
         keywords.appendChild(pill);
       });
@@ -4715,7 +4566,7 @@
           if (entry.w && entry.h) { cell.dataset.mw = entry.w; cell.dataset.mh = entry.h; }
           cell.appendChild(node);
           cell.addEventListener("click", () => {
-            openLightbox(entry.src, isVideo ? "#1a1a1a" : "#d4d4d4");
+            openLightbox(entry.src, isVideo ? "#1a1a1a" : "var(--placeholder)");
           });
           archiveCells.push(cell);
           grid.appendChild(cell);
@@ -4800,7 +4651,7 @@
           cell.dataset.kind = "image";
           cell.appendChild(img);
           cell.addEventListener("click", () => {
-            openLightbox(img.src, "#d4d4d4");
+            openLightbox(img.src, "var(--placeholder)");
           });
           archiveCells.push(cell);
           grid.appendChild(cell);
@@ -5001,7 +4852,7 @@
 
       return items.map(el => ({
         src:   el.src,
-        color: "#d4d4d4",
+        color: "var(--placeholder)",
         type:  el.tagName === "VIDEO" ? "video" : "image",
       }));
     }
@@ -5223,48 +5074,7 @@
     }
     function inkFor(hex) { return relativeLuminance(hex) > 0.5 ? "#0a0a0a" : "#efefef"; }
 
-    /* The pill surface is deliberately independent of custom mode: it's a
-       material choice, not a colour scheme, so it survives in light and dark
-       too. "glass" is the default and stores no attribute. */
-    function applyPillStyle() {
-      const root = document.documentElement;
-      const stored = getCustomColors();
-      // "candy" was removed; anything unrecognised falls back to the default.
-      const VALID = ["glass", "liquid", "aurora"];
-      const want = VALID.includes(stored.pill) ? stored.pill : "glass";
-      if (want === "glass") root.removeAttribute("data-pill");
-      else root.setAttribute("data-pill", want);
 
-      ["--pill-ink", "--pill-marker", "--pill-marker-ink"].forEach(v => root.style.removeProperty(v));
-
-      /* Ink is derived from the surface rather than fixed, because the surface
-         now follows the chosen pill colour. Judging it from the raw colour
-         would be wrong: aurora's radial mixes heavily toward white, so the
-         surface stays light and wants dark ink even at full saturation. */
-      if (want === "aurora") {
-        const base = stored.nav ||
-          getComputedStyle(root).getPropertyValue("--pill-solid").trim() || "#e7e9ee";
-        const hex = /^#[0-9a-f]{6}$/i.test(base) ? base : "#e7e9ee";
-        // Aurora's radial mixes heavily toward white, so the surface stays
-        // light and wants dark ink even at full saturation.
-        const surface = mixHex(hex, "#ffffff", 0.55);
-        const ink = inkFor(surface);
-        root.style.setProperty("--pill-ink", ink);
-        root.style.setProperty("--pill-marker", ink);
-        root.style.setProperty("--pill-marker-ink", inkFor(ink));
-      }
-
-      document.querySelectorAll(".pill-style").forEach(b =>
-        b.classList.toggle("active", b.getAttribute("data-pill") === want));
-    }
-
-    // Blend two hex colours; t = how far toward `b`.
-    function mixHex(a, b, t) {
-      const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-      const [r1, g1, b1] = p(a), [r2, g2, b2] = p(b);
-      const c = (x, y) => Math.round(x + (y - x) * t).toString(16).padStart(2, "0");
-      return "#" + c(r1, r2) + c(g1, g2) + c(b1, b2);
-    }
 
     function applyCustomColors() {
       const root = document.documentElement;
@@ -5325,110 +5135,8 @@
       root.setAttribute("data-theme", returnTo);
       try { localStorage.setItem("theme", returnTo); } catch (e) {}
       applyCustomColors(); // clears the inline overrides
-      // Close the picker panel if it's open
-      const panel = document.getElementById("customize-panel");
-      const btn   = document.getElementById("customize-btn");
-      if (panel) panel.hidden = true;
-      if (btn)   btn.setAttribute("aria-expanded", "false");
       renderNav();
     }
-
-    (function initCustomize() {
-      const btn      = document.getElementById("customize-btn");
-      const panel    = document.getElementById("customize-panel");
-      const bgInput  = document.getElementById("customize-bg-input");
-      const navInput = document.getElementById("customize-nav-input");
-      if (!btn || !panel) return;
-
-      // Portal the panel to <body> so its backdrop-filter blur isn't trapped
-      // inside the about-footer's transform-created stacking context.
-      document.body.appendChild(panel);
-
-      function positionPanel() {
-        const rect = btn.getBoundingClientRect();
-        const pw   = panel.offsetWidth;
-        // Centered horizontally on the button, clamped to the viewport edges
-        const left = Math.max(8, Math.min(
-          window.innerWidth - pw - 8,
-          rect.left + rect.width / 2 - pw / 2
-        ));
-        panel.style.left   = left + "px";
-        panel.style.bottom = (window.innerHeight - rect.top + 8) + "px";
-      }
-
-      function openPanel()  {
-        panel.hidden = false;     // unhide first so offsetWidth is measurable
-        positionPanel();
-        btn.setAttribute("aria-expanded", "true");
-      }
-      function closePanel() {
-        panel.hidden = true;
-        btn.setAttribute("aria-expanded", "false");
-      }
-
-      function saveColor(key, hex) {
-        const data = getCustomColors();
-        data[key] = hex;
-        try { localStorage.setItem("customColors", JSON.stringify(data)); } catch (e) {}
-        applyCustomColors();
-      }
-
-      btn.addEventListener("click", e => {
-        e.stopPropagation();
-        // Close info panel if open
-        const infoPanel = document.getElementById("info-panel");
-        const infoBtn   = document.getElementById("info-btn");
-        if (infoPanel && !infoPanel.hidden) {
-          infoPanel.hidden = true;
-          if (infoBtn) infoBtn.setAttribute("aria-expanded", "false");
-        }
-        if (document.documentElement.getAttribute("data-theme") !== "custom") {
-          enterCustomMode();
-          openPanel();
-          return;
-        }
-        if (panel.hidden) openPanel(); else closePanel();
-      });
-
-      document.addEventListener("click", e => {
-        if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) closePanel();
-      });
-
-      // Reposition as the viewport changes (font swaps reflow the page,
-      // which fires scroll — repositioning keeps the panel anchored to the button)
-      [window, document.getElementById("page-about")].forEach(t =>
-        t.addEventListener("scroll", () => { if (!panel.hidden) positionPanel(); }, { passive: true }));
-      window.addEventListener("resize", () => { if (!panel.hidden) positionPanel(); });
-
-      bgInput.addEventListener("input",  e => saveColor("bg",  e.target.value));
-      navInput.addEventListener("input", e => saveColor("nav", e.target.value));
-
-      // Preset palette — one-click apply both bg + nav colors (preserves font)
-      panel.querySelectorAll(".preset").forEach(p => {
-        p.addEventListener("click", () => {
-          const data = getCustomColors();
-          data.bg  = p.getAttribute("data-bg");
-          data.nav = p.getAttribute("data-nav");
-          try { localStorage.setItem("customColors", JSON.stringify(data)); } catch (e) {}
-          applyCustomColors();
-          applyPillStyle();   // the surface follows the colour, so re-derive the ink
-        });
-      });
-
-      // Pill surface — independent of the colour presets
-      panel.querySelectorAll(".pill-style").forEach(b => {
-        b.addEventListener("click", () => {
-          const data = getCustomColors();
-          data.pill = b.getAttribute("data-pill");
-          try { localStorage.setItem("customColors", JSON.stringify(data)); } catch (e) {}
-          applyPillStyle();
-        });
-      });
-
-      // If we loaded already in custom mode, sync the inputs
-      applyCustomColors();
-      applyPillStyle();
-    })();
 
     /* ── Info panel toggle ───────────────────────────────────────── */
     // Footer popovers (Website Info, Privacy). Only one open at a time:
@@ -5720,6 +5428,97 @@
     })();
 
     /* ════════════════════════════════════════════════════════════════
+     * NAV HIDE ON SCROLL
+     * ════════════════════════════════════════════════════════════════
+     * The top bar slides away while scrolling down (on every page) and
+     * comes back only after a deliberate scroll up (SHOW_AFTER px in one
+     * go) or near the top. While it's away, body.nav-up lets the project
+     * text column move up into the space it left.
+     *
+     * Anti-glitch measures (the usual "headroom" pattern):
+     *  - Scroll is read once per animation frame (requestAnimationFrame),
+     *    not on every scroll event.
+     *  - Positions are clamped to the real scroll range, so rubber-band
+     *    bounce at the top/bottom (Safari, trackpads) isn't read as a
+     *    change of direction.
+     *  - Separate hide and show distances form a dead zone, and the
+     *    distance resets after every change, so it can't flicker back.
+     *  - A short lock after each change lets the animation finish first.
+     * Watches the window and the About overlay, which scrolls on its own. */
+    (function initNavHide() {
+      const nav = document.querySelector(".top-nav");
+      if (!nav) return;
+      const TOP_ZONE   = 80;    // always shown this close to the top
+      const HIDE_AFTER = 24;    // px of downward scroll before hiding
+      const SHOW_AFTER = 140;   // px of upward scroll before showing again
+      const LOCK_MS    = 450;   // no further change while one is animating
+      const about = document.getElementById("page-about");
+      const centerPill = nav.querySelector(".nav-pill-center");
+      const wide = window.matchMedia("(min-width: 861px)");   // two-column project layout
+      const state = new Map();  // per scroller: last y and distance travelled
+      let collapsed = false, lockedUntil = 0;
+
+      const apply = () => {
+        nav.classList.toggle("nav-hidden", collapsed);
+        document.body.classList.toggle("nav-up", collapsed);
+      };
+      const set = (on) => {
+        if (on === collapsed) return;
+        collapsed = on;
+        lockedUntil = performance.now() + LOCK_MS;
+        state.forEach(st => { st.run = 0; });
+        apply();
+      };
+
+      // Opening or leaving a project: re-check the follow offset.
+      if (centerPill) new MutationObserver(() => follow())
+        .observe(centerPill, { attributes: true, attributeFilter: ["class"] });
+
+      // Keep the bar attached to the top of the project text once that
+      // column is pushed up out of its sticky spot (into "View next").
+      let stickY = 0;
+      const follow = () => {
+        let y = 0;
+        if (wide.matches && centerPill?.classList.contains("has-title")) {
+          const col = document.querySelector("#page-project.active .project-left")
+                   || document.querySelector(".project-left");
+          // Its sticky top is 78px, or 16px while the bar is away.
+          const stickTop = col ? parseFloat(getComputedStyle(col).top) || 78 : 78;
+          if (col) y = Math.min(0, Math.round(col.getBoundingClientRect().top - stickTop));
+        }
+        if (y !== stickY) { stickY = y; nav.style.setProperty("--stick-y", `${y}px`); }
+      };
+
+      const read = (target) => {
+        if (target === window) follow();
+        const el  = target === window ? document.scrollingElement : target;
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        const y   = Math.min(max, Math.max(0, target === window ? window.scrollY : target.scrollTop));
+        const st  = state.get(target) || { y, run: 0 };
+        const dy  = y - st.y;
+        st.y = y;
+        state.set(target, st);
+        if (y < TOP_ZONE) { set(false); return; }
+        if (dy === 0) return;
+        // Distance travelled in the current direction; resets on a turn.
+        st.run = (dy > 0) === (st.run > 0) ? st.run + dy : dy;
+        if (performance.now() < lockedUntil) return;
+        if (st.run > HIDE_AFTER) set(true);
+        else if (st.run < -SHOW_AFTER) set(false);
+      };
+
+      [window, about].forEach(t => {
+        if (!t) return;
+        let queued = false;
+        t.addEventListener("scroll", () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; read(t); });
+        }, { passive: true });
+      });
+    })();
+
+    /* ════════════════════════════════════════════════════════════════
      * NAV LOGO
      * ════════════════════════════════════════════════════════════════
      * Same mechanical morph as the desktop widget ("Logo Animation" on the
@@ -5727,10 +5526,21 @@
      * own shapes, corner by corner, and returns to the real logo every few
      * steps. Draws straight into the <path>s in the centre pill. */
     (function initNavLogo() {
-      // Show the name first, then hand over to the logo (or project title).
+      // Intro: the bar starts as a pill around the name (.nav-intro clips
+      // the glass to --intro-w), then after a second extends out to full
+      // width while the name hands over to the logo (or project title).
+      const introNav = document.querySelector(".top-nav");
+      const introPill = document.querySelector(".nav-pill-center");
+      const measureIntro = () => {
+        if (introNav?.classList.contains("nav-intro") && introPill)
+          introNav.style.setProperty("--intro-w", `${introPill.getBoundingClientRect().width}px`);
+      };
+      measureIntro();
+      document.fonts?.ready.then(measureIntro);   // Geist may swap in and change the width
       setTimeout(() => {
-        document.querySelector(".nav-pill-center")?.classList.remove("show-name");
-      }, 2000);
+        introPill?.classList.remove("show-name");
+        introNav?.classList.remove("nav-intro");
+      }, 1000);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const LOGO_EXACT = [
         "M296.51,161.83H94.39c-18.6,0-30.87,19.35-22.94,36.17l101.06,214.39c9.14,19.39,36.73,19.39,45.87,0l101.07-214.39c7.93-16.82-4.34-36.17-22.94-36.17Z",
@@ -5855,7 +5665,6 @@
 
 
   </script>
-
 
 </body>
 </html>

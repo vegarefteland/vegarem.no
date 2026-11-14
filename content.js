@@ -4,15 +4,20 @@
  * ================================================================ */
 const SITE = {
 
-  name: "Vegar Efteland",   // shown in the nav on the home page
+  name: "Vegar Efteland Melhus",   // nav name, browser tab title and page heading
 
 
   /* ── Projects ───────────────────────────────────────────────────
-   * title:       displayed on the card and project page
+   * title:       displayed on the card and project page (Title Case)
    * folder:      image subfolder → images/projects/01/
    * cover:       thumbnail shown on the home grid
+   * wip:         true shows a "work in progress" page instead of the
+   *              project (also hides it from "View next"). Omit or false.
    * layout:      "grid" for 2-column, omit for full-width stack
    * description: text on the project page — use \n\n for a new paragraph
+   *              and \n\n\n before a new section or the closing
+   *              "Software used: …" line. Section headings are
+   *              <strong>Heading:</strong><br>.
    * year:        optional — shown as a pill next to "Description"
    *              (e.g. "2024", "2022–2026", "Ongoing"). Omit to hide.
    * keywords:    optional — pills that rise in on the home-page card
@@ -23,24 +28,24 @@ const SITE = {
    * ────────────────────────────────────────────────────────────── */
   projects: [
     {
-       title: "Knurr Display",
+      title: "Knurr Display",
       folder: "01",
       cover: "images/projects/01/cover.mp4",
       wip: false,
       year: "2026",
       keywords: ["Typeface Design", "Type Specimen Print", "Student Project"],
       description:
-        "Knurr Display is a module-based display typeface developed during a visual communication course at the University of Bergen. Every letter is built from a skeleton of connected nodes, giving the family a systematic, constructed logic paired with an organic, hand drawn expression.\n\nThe typeface comes in two versions, Knurr and Knurr Node, each in three styles: Regular, Regular Italic and Regular Italic+. Knurr Node exposes the underlying system by cutting negative holes where each node begins and ends, reading as more mechanical and structural than the softer, closed forms of Knurr Regular. The Italic+ styles push the slant and connections further for a more energetic display setting.\n\n\nSoftware used: Glyphs 4, InDesign & Photoshop",
+        "Knurr Display is a module-based display typeface developed during a visual communication course at the University of Bergen. Every letter is built from a skeleton of connected nodes, giving the family a systematic, constructed logic paired with an organic, hand-drawn expression.\n\nThe typeface comes in two versions, Knurr and Knurr Node, each in three styles: Regular, Regular Italic and Regular Italic+. Knurr Node exposes the underlying system by cutting negative holes where each node begins and ends, reading as more mechanical and structural than the softer, closed forms of Knurr Regular. The Italic+ styles push the slant and connections further for a more energetic display setting.\n\n\nSoftware used: Glyphs 4, InDesign & Photoshop",
     },
     {
-       title: "Arboretet",
+      title: "Arboretet",
       folder: "02",
       cover: "images/projects/02/cover.mp4",
       wip: false,
       year: "2026",
       keywords: ["Visual Identity", "Design System", "Student Project"],
       description:
-        "<strong>Student Project in collaboration with:</strong><br>Dorthea Førland Solem<br>Olga Nørager-Nielsen<br>Sofiia Kundriutskova\n\n\n<strong>Client:</strong><br>Arboretet i Bergen is a botanical garden located at Milde, just south of Bergen, Norway. Spanning over 300 acres, it houses one of the largest collections of trees, shrubs, and plants in Scandinavia.\n\n\n<strong>Concept:</strong><br>Over six weeks, the project moved through market positioning research, analysis of long-term ambitions and values, target audience mapping, concept development, design strategy, and the final visual identity itself.\n\nThe concept explores how one can control the uncontrollable. By this we mean finding systems within chaos and exploring how chaos can be used as an effect to spark curiosity. Controlling the uncontrollable plays on how the plants at \"Arboretet\" are wild, yet do not grow naturally in the area. \"Arboretet\" is a curated, living museum even though it does not appear that way at first glance.",
+        "<strong>Student Project in collaboration with:</strong><br>Dorthea Førland Solem<br>Olga Nørager-Nielsen<br>Sofiia Kundriutskova\n\n\n<strong>Client:</strong><br>Arboretet i Bergen is a botanical garden located at Milde, just south of Bergen, Norway. Spanning over 300 acres, it houses one of the largest collections of trees, shrubs and plants in Scandinavia.\n\n\n<strong>Concept:</strong><br>Over six weeks, the project moved through market positioning research, analysis of long-term ambitions and values, target audience mapping, concept development, design strategy and the final visual identity itself.\n\nThe concept explores how one can control the uncontrollable. By this we mean finding systems within chaos and exploring how chaos can be used as an effect to spark curiosity. Controlling the uncontrollable plays on how the plants at \"Arboretet\" are wild, yet do not grow naturally in the area. \"Arboretet\" is a curated, living museum even though it does not appear that way at first glance.",
     },
     {
       title: "Poster Design",
@@ -62,7 +67,7 @@ const SITE = {
       year: "2025–2026",
       keywords: ["Motion Graphics", "Animation"],
       description:
-        "Selection of motion and animation projects, made in school and personal work contexts.\n\n\n<strong>(01) Showreel</strong>\n\nPromotional video showcasing motion and design work.\n\nSoftware Used: After Effects, Premiere Pro & Photoshop\n\n\n<strong>(02) Animation Course — Group Project</strong>\n\nSelected scene of my part in a group final assignment.\n\nIn collaboration with <a href='https://swaydesign.no/' target='_blank' rel='noopener'>Jonathan Kindingstad<svg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5' stroke='currentColor' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></a> & Elias Olai Skog\n\nSoftware used: After Effects, Premiere Pro, Photoshop & InDesign",
+        "Selection of motion and animation projects, made in school and personal work contexts.\n\n\n<strong>(01) Showreel</strong>\n\nPromotional video showcasing motion and design work.\n\nSoftware used: After Effects, Premiere Pro & Photoshop\n\n\n<strong>(02) Animation Course – Group Project</strong>\n\nSelected scene of my part in a group final assignment.\n\n<strong>In collaboration with:</strong><br><a href='https://swaydesign.no/' target='_blank' rel='noopener'>Jonathan Kindingstad<svg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5' stroke='currentColor' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></a><br>Elias Olai Skog\n\nSoftware used: After Effects, Premiere Pro, Photoshop & InDesign",
     },
     {
       title: "Modular Desk Interface",
@@ -74,10 +79,10 @@ const SITE = {
       description:
         "Modular Desk Interface concept. Inspired by the design language of Braun and Teenage Engineering. " +
         "Built around physical buttons and knobs, materials include sandblasted steel with a matte finish.\n\n" +
-        "Modeled and rendered in Blender.",
+        "\nSoftware used: Blender",
     },
     {
-      title: "Formula 1 team merch",
+      title: "Formula 1 Team Merch",
       folder: "06",
       cover: "images/projects/06/cover.webp",
       wip: false,
@@ -85,7 +90,7 @@ const SITE = {
       keywords: ["Merch Design", "Product Concept", "Motorsport"],
       description:
         "Ongoing personal project.\n\n" +
-        "Designing retro inspired formula 1 merch for every team on the grid.",
+        "Designing retro-inspired Formula 1 merch for every team on the grid.",
     },
   ],
 
@@ -95,7 +100,7 @@ const SITE = {
    * Archive images are loaded automatically from images/archive/
    * by numbering them 01, 02, 03 … (webp / jpg / jpeg / png / gif).
    * ────────────────────────────────────────────────────────────── */
-  archiveIntro: "Personal projects, Ideas, Experiments and Concepts",
+  archiveIntro: "Personal projects, ideas, experiments and concepts",
 
 
   /* ── About ──────────────────────────────────────────────────────
@@ -117,7 +122,7 @@ const SITE = {
     contact: [
       { label: "Mail",      text: "vegarefteland@gmail.com", url: "mailto:vegarefteland@gmail.com" },
       { label: "Instagram", text: "@vegar.efteland",         url: "https://instagram.com/vegar.efteland" },
-      { label: "LinkedIn",  text: "Vegar E. Melhus",         url: "https://www.linkedin.com/in/vegar-efteland-melhus-702684320/" },
+      { label: "LinkedIn",  text: "Vegar Efteland Melhus",   url: "https://www.linkedin.com/in/vegar-efteland-melhus-702684320/" },
       { label: "Website",   text: "vegarem.no",              url: "https://vegarem.no" },
     ],
 
