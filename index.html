@@ -22,7 +22,7 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261114230719" crossorigin>
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261119015801" crossorigin>
   <!-- The image covers that come first on the home grid (01, 02 and 04
        are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
@@ -58,8 +58,13 @@
   </style>
   <script>
     (function () {
+      // LIGHT ONLY: the site is always light and the theme toggle is hidden.
+      // Set this to false to bring dark mode and the toggle back — all the
+      // theme code is still in place.
+      var LIGHT_ONLY = true;
+      if (LIGHT_ONLY) document.documentElement.setAttribute("data-light-only", "");
       try {
-        var saved = localStorage.getItem("theme");
+        var saved = LIGHT_ONLY ? null : localStorage.getItem("theme");
         // Valid themes: "light", "dark", "custom". Default = light.
         var theme = (saved === "dark" || saved === "custom") ? saved : "light";
         document.documentElement.setAttribute("data-theme", theme);
@@ -117,7 +122,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261114230719";
+    var MANIFEST_V = "20261119015801";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -127,6 +132,7 @@
   <style>
     /* ─── Reset ─────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    button, input, select, textarea { letter-spacing: inherit; }
     /* Lenis drives smooth scrolling now (see vendor/lenis.min.js). Native
        scroll-behavior has to be off or the two fight over the same scroll
        position. Reduced-motion users get no Lenis and no native smoothing,
@@ -184,6 +190,30 @@
       border: 0;
     }
 
+    /* Text highlight: body text sits on the pill grey, line by line, like
+       a text selection. The span is inline, so the background follows each
+       line; box-decoration-break gives every line its own ends. */
+    .hl {
+      background: var(--hl-bg, var(--pill-bg));
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      /* An inline background only covers the font's own height, leaving a
+         white strip between lines. Padding fills exactly half that strip
+         above and below: (line height − glyph box) / 2, where the glyph box
+         (--hl-content, in em) is measured from the font in JS. The extra
+         0.5px overlaps the next line's grey to hide sub-pixel seams — the
+         grey is opaque, so the overlap doesn't show. */
+      padding-block: calc((1lh - var(--hl-content, 1.15) * 1em) / 2 + 0.5px);
+      transition: background var(--theme-transition);
+    }
+
+    /* Browser text selection — darker than the grey .hl highlight so a
+       selection still shows on top of it. */
+    ::selection {
+      background: var(--selection);
+      color: var(--fg);
+    }
+
     /* ─── Tokens ─────────────────────────────────────────────── */
     :root {
       --bg:         #ffffff;
@@ -206,7 +236,17 @@
       --sheen:        rgba(0, 0, 0, 0.07);
       --sheen-strong: rgba(0, 0, 0, 0.14);
       --placeholder:#f5f5f5;
+      --selection:  #dcdcdc;   /* text selection: a step darker than the pill grey */
+      --hl-bg:      #f5f5f5;   /* text highlight: the pill grey, made opaque */
+      --line:       #ebebeb;   /* dividing lines: a shade darker than the pill grey */
+      --line-w:     1.5px;     /* their thickness */
       --gap:        6px;
+      /* Text rhythm, shared by every text block on the site:
+         body text 15px at --text-lh; --para-gap between paragraphs and
+         entries; --tag-gap from a pill heading to its text. */
+      --text-lh:    1.45;
+      --para-gap:   14px;
+      --tag-gap:    16px;
       /* Pills sit --inset in from the edge of the media they float on
          (card labels, arrows, keywords, video and book controls). */
       --inset: 10px;
@@ -241,6 +281,9 @@
       --sheen:        rgba(255, 255, 255, 0.16);
       --sheen-strong: rgba(255, 255, 255, 0.34);
       --placeholder:#1a1a1a;
+      --selection:  #3a3a3a;
+      --hl-bg:      #191919;
+      --line:       #262626;
     }
 
     /* Custom mode — its own theme. JS sets --bg/--nav-bg from the picker,
@@ -260,6 +303,7 @@
       --sheen:        rgba(0, 0, 0, 0.07);
       --sheen-strong: rgba(0, 0, 0, 0.14);
       --placeholder:#d4d4d4;
+      --hl-bg:      var(--pill-bg);
     }
 
     /* ─── Base ───────────────────────────────────────────────── */
@@ -332,7 +376,7 @@
     [data-theme="custom"] .theme-toggle .icon-brush { opacity: 1; transform: scale(1); }
 
     /* ─── Pages ──────────────────────────────────────────────── */
-    strong, b { font-weight: 600; }
+    strong, b { font-weight: 500; }
 
     .page {
       display: none;
@@ -819,46 +863,65 @@
       padding: 0 12px;
       height: var(--pill-h);
       border-radius: calc(var(--pill-h) * var(--pill-round));
-      margin-bottom: 18px;
+      margin-bottom: var(--tag-gap);
       transition: box-shadow 280ms ease;
     }
 
     .about-bio {
       font-size: 15px;
-      line-height: 1.5;
-      margin-bottom: 40px;
-      padding-left: 13px;
+      line-height: var(--text-lh);
       color: var(--fg);
     }
 
+    /* Sections are separated by the divider (32px either side) alone. */
     .section-block {
-      margin-bottom: 36px;
+      margin-bottom: 0;
     }
 
     .entry {
       display: flex;
       gap: 10px;
-      margin-bottom: 5px;
-      padding-left: 13px;
       font-size: 15px;
-      line-height: 1.5;
+      line-height: var(--text-lh);
     }
 
     /* "Currently" entries run two lines each, so they need more air between
        them than the one-line software/skills lists. */
-    #about-currently .entry + .entry { margin-top: 14px; }
+    #about-currently .entry + .entry { margin-top: var(--para-gap); }
+    /* About only: text is indented to line up with the text inside the
+       pill headings above it (12px pill padding + 1px border). */
+    #page-about .about-bio,
+    #page-about .entry,
+    #page-about .contact-grid { padding-left: 13px; }
+    /* Currently, CV-style: years in a fixed column on the left, set like
+       the section tag text (12.5px, pill ink; tabular figures so the digits
+       line up), sitting on the title's baseline. */
+    .timeline-entry {
+      display: grid;
+      grid-template-columns: 3em 1fr;   /* fits "2025–"; widen for full ranges */
+      gap: 0 12px;
+      align-items: baseline;
+    }
+    .entry-years {
+      font-size: 12.5px;
+      color: var(--pill-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .entry-place { display: block; }
+    .entry-dash { margin: 0 0.12em; }
+    @media (max-width: 500px) {
+      .timeline-entry { grid-template-columns: 1fr; }
+    }
 
     .contact-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 24px 40px;
-      padding-left: 13px;
+      gap: var(--para-gap) 40px;
     }
     @media (max-width: 500px) {
       .contact-grid {
         grid-template-columns: 1fr;
-        gap: 20px;
-        padding-left: 13px;
       }
     }
 
@@ -866,15 +929,15 @@
       font-family: var(--font);
       font-size: 15px;
       font-weight: 400;
+      line-height: var(--text-lh);
       color: var(--fg);
-      margin-bottom: 3px;
     }
 
     .contact-item a {
       font-family: var(--font);
       font-size: 15px;
-      font-weight: 300;
-      line-height: 1.5;
+      font-weight: 400;
+      line-height: var(--text-lh);
       color: var(--fg);
       transition: opacity 200ms ease;
       display: inline-flex;
@@ -886,7 +949,8 @@
       width: 11px;
       height: 11px;
       flex-shrink: 0;
-      opacity: 0.45;
+      margin-left: 5px;
+      vertical-align: -0.05em;   /* sits on the text's middle */
     }
 
     .skills-row {
@@ -904,15 +968,10 @@
       column-gap: 16px;
     }
 
-    /* The About lines are the inverse of --border (#e8e8e8 ↔ #242424):
-       dark on the light theme, light on the dark one, so they still read
-       over the blurred overlay. */
-    #page-about { --about-line: rgba(23, 23, 23, 0.18); }
-    [data-theme="dark"] #page-about { --about-line: rgba(219, 219, 219, 0.18); }
 
     .about-divider {
       border: none;
-      border-top: 1px solid var(--about-line);
+      border-top: var(--line-w) solid var(--line);
       margin: 32px 0;
       width: calc(100vw - 16px - 16px);
     }
@@ -920,11 +979,11 @@
     .about-footer {
       margin-top: 64px;
       padding-top: 20px;
-      border-top: 1px solid var(--about-line);
+      border-top: var(--line-w) solid var(--line);
       width: calc(100vw - 16px - 16px);
       font-size: 12.5px;
       color: var(--muted);
-      line-height: 1.7;
+      line-height: 1.5;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -990,7 +1049,7 @@
       font-size: 12.5px;
       line-height: 1.5;
       color: var(--muted);
-      font-weight: 300;
+      font-weight: 400;
     }
     .info-version {
       text-align: right;
@@ -1003,9 +1062,10 @@
     .archive-intro {
       font-size: 15px;
       font-weight: 400;
-      max-width: 580px;
-      line-height: 1.6;
+      max-width: 600px;
+      line-height: var(--text-lh);
       margin-bottom: 28px;
+      /* Centred above the archive grid (the one centred text block). */
       text-align: center;
       margin-left: auto;
       margin-right: auto;
@@ -1120,25 +1180,15 @@
       z-index: 90;
       overflow-y: auto;
       overscroll-behavior: contain;
-      --about-scrim: color-mix(in srgb, var(--bg) 80%, transparent);
-      --about-blur: blur(28px) saturate(1.2);
+      /* No blur: About is a solid page-colour overlay. */
+      --about-scrim: var(--bg);
       /* Subtle film grain over the scrim (--about-grain, on :root). As a
          background layer of the scroll container it stays put while About
          scrolls. */
       background-color: var(--about-scrim);
       background-image: var(--about-grain);
       background-size: 130px 130px;   /* drawn at 220, shown smaller = finer grain */
-      backdrop-filter: var(--about-blur);
-      -webkit-backdrop-filter: var(--about-blur);
       animation: none;   /* not the shared pageIn — see aboutIn/aboutOut */
-    }
-    [data-theme="dark"] #page-about {
-      --about-scrim: color-mix(in srgb, var(--bg) 90%, transparent);
-    }
-    /* Phones: a lighter blur is far cheaper to render over a moving page
-       and looks the same at that size. */
-    @media (max-width: 600px) {
-      #page-about { --about-blur: blur(18px); }
     }
 
     /* Phones and tablets: About is a normal page, not the overlay (see
@@ -1170,12 +1220,12 @@
     #page-about.about-closing { display: block; animation: aboutOut 220ms ease both; pointer-events: none; }
     #page-about.about-closing .about-wrap { animation: aboutContentOut 180ms ease both; }
     @keyframes aboutIn {
-      from { background-color: transparent; backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px); }
-      to   { background-color: var(--about-scrim); backdrop-filter: var(--about-blur); -webkit-backdrop-filter: var(--about-blur); }
+      from { background-color: transparent; }
+      to   { background-color: var(--about-scrim); }
     }
     @keyframes aboutOut {
-      from { background-color: var(--about-scrim); backdrop-filter: var(--about-blur); -webkit-backdrop-filter: var(--about-blur); }
-      to   { background-color: transparent; backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px); }
+      from { background-color: var(--about-scrim); }
+      to   { background-color: transparent; }
     }
     @keyframes aboutContentOut { from { opacity: 1; } to { opacity: 0; } }
 
@@ -1430,7 +1480,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 16px;
+      margin-bottom: var(--tag-gap);
     }
     .section-tags-row .section-tag {
       margin-bottom: 0;            /* row owns the spacing */
@@ -1438,12 +1488,12 @@
 
     .project-desc {
       font-size: 15px;
-      line-height: 1.35;
+      line-height: var(--text-lh);
       color: var(--fg);
     }
 
     .project-desc p + p {
-      margin-top: 18px;
+      margin-top: var(--para-gap);
     }
 
     /* Links inside a project description — e.g. a collaborator's site.
@@ -1466,14 +1516,13 @@
       display: inline-block;
       vertical-align: baseline;
       margin-left: 3px;
-      opacity: 0.45;
     }
 
     /* Divider between description sections */
     .project-desc .desc-divider {
       border: none;
-      border-top: 1px solid var(--border);
-      margin: 20px 0;
+      border-top: var(--line-w) solid var(--line);
+      margin: 24px 0;
     }
 
     .project-right {
@@ -1854,6 +1903,17 @@
       opacity: 1;
       pointer-events: auto;
     }
+    /* While playing, the controls also fade out after a short idle with
+       the pointer resting on the video (.is-idle, set in addCentrePlay),
+       and the cursor hides with them. Any movement brings them back.
+       Paused videos and keyboard focus keep them showing. */
+    .video-wrap.is-idle:not(.controls-visible):not(:has(:focus-visible)) { cursor: none; }
+    .video-wrap.is-idle:not(.controls-visible):not(:has(:focus-visible)) .video-play,
+    .video-wrap.is-idle:not(.controls-visible):not(:has(:focus-visible)) .video-actions,
+    .video-wrap.is-idle:not(.controls-visible):not(:has(:focus-visible)) .volume-wrap {
+      opacity: 0;
+      pointer-events: none;
+    }
     .video-play:hover { transform: translate(-50%, -50%) scale(1.06); }
     .video-play:active { transform: translate(-50%, -50%) scale(0.97); }
 
@@ -2126,14 +2186,14 @@
     .view-next {
       margin-top: 72px;
       padding-top: 36px;
-      border-top: 1px solid var(--border);
+      border-top: var(--line-w) solid var(--line);
       opacity: 0;
       transform: translateY(14px);
       transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out);
     }
     .view-next.revealed { opacity: 1; transform: none; }
     .view-next:empty { display: none; }
-    .view-next-head { margin-bottom: 18px; }
+    .view-next-head { margin-bottom: var(--tag-gap); }
     .view-next-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -2418,7 +2478,7 @@
             </div>
             <div class="info-section">
               <p class="info-label">Last Updated</p>
-              <p class="info-text"><!--LAST_UPDATED-->Nov 14. 2026<!--/LAST_UPDATED--></p>
+              <p class="info-text"><!--LAST_UPDATED-->Nov 19. 2026<!--/LAST_UPDATED--></p>
             </div>
             <p class="info-version">v3.2</p>
           </div>
@@ -2636,7 +2696,12 @@
       // Re-render archive fresh each visit so the layout is rebuilt correctly
       if (pageId === "archive") {
         const intro = document.querySelector(".archive-intro");
-        if (intro) intro.textContent = SITE.archiveIntro || "";
+        if (intro) {
+          const span = document.createElement("span");
+          span.className = "hl";   // grey highlight behind the text
+          span.textContent = SITE.archiveIntro || "";
+          intro.replaceChildren(span);
+        }
         const grid = document.getElementById("archive-grid");
         grid.innerHTML = "";
         renderArchive();
@@ -3245,6 +3310,22 @@
       ["play", "pause", "ended"].forEach(ev => video.addEventListener(ev, sync));
       sync();
 
+      // Idle hide: controls come up with pointer movement and fade again
+      // after IDLE_MS without it, even with the pointer still on the video.
+      const IDLE_MS = 2000;
+      let idleTimer = null;
+      const wake = () => {
+        wrap.classList.remove("is-idle");
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => wrap.classList.add("is-idle"), IDLE_MS);
+      };
+      wrap.addEventListener("pointermove", wake);
+      wrap.addEventListener("pointerdown", wake);
+      wrap.addEventListener("pointerleave", () => {
+        clearTimeout(idleTimer);
+        wrap.classList.remove("is-idle");
+      });
+
       wrap.appendChild(btn);
       return btn;
     }
@@ -3352,7 +3433,7 @@
       for (const line of project.description.split("\n")) {
         if (!line.trim()) { blankRun++; continue; }
         if (blankRun > 1) paragraphs += `<hr class="desc-divider">`;
-        paragraphs += `<p>${line}</p>`;
+        paragraphs += `<p><span class="hl">${line}</span></p>`;
         blankRun = 0;
       }
 
@@ -4187,7 +4268,8 @@
         if (document.documentElement.getAttribute("data-theme") === "custom") exitCustomMode();
         else toggleTheme();
       });
-      left.appendChild(btn);
+      // Hidden while the site is light-only (LIGHT_ONLY in the <head> script).
+      if (!document.documentElement.hasAttribute("data-light-only")) left.appendChild(btn);
 
       // About opens over the project, so the pill goes back to the logo.
       if (currentPage === "project" && currentProject && !aboutOpen) {
@@ -4215,6 +4297,8 @@
       else if (currentPage === "archive") page = "Archive";
       else if (currentPage === "404") page = "Page not found";
       document.title = page ? `${page} – ${site}` : site;
+      // Lets page-specific extras (the birthday balloons) show on About only.
+      document.body.classList.toggle("is-about", aboutOpen || currentPage === "about");
       const heading = document.getElementById("page-heading");
       if (heading) heading.textContent = page || site;
     }
@@ -4351,6 +4435,22 @@
         });
       }, { threshold: 0.12 });
       obs.observe(host);
+    }
+
+    /* Archive sorted by colour: a rainbow from red through orange,
+       yellow, green, blue and purple back toward pink, then the neutral
+       pieces (black, white, greys — little colour) from light to dark.
+       Colours are measured per file by scripts/build-manifest.js
+       (`color: { h: hue°, c: colourfulness, l: lightness }`); anything
+       without one joins the neutrals. */
+    function archiveByColor(list) {
+      const NEUTRAL = 0.05;   // below this colourfulness, treat as black/white/grey
+      const START = 345;      // hue where the rainbow starts (deep red)
+      const colourful = [], neutral = [];
+      list.forEach(e => (e.color && e.color.c >= NEUTRAL ? colourful : neutral).push(e));
+      colourful.sort((a, b) => ((a.color.h - START + 360) % 360) - ((b.color.h - START + 360) % 360));
+      neutral.sort((a, b) => ((b.color && b.color.l) || 0) - ((a.color && a.color.l) || 0));
+      return [...colourful, ...neutral];
     }
 
     /* ════════════════════════════════════════════════════════════════
@@ -4536,7 +4636,7 @@
          strictly one-after-another. ─────────────────────────────────── */
       const mfArchive = SITE_MANIFEST && SITE_MANIFEST.archive;
       if (mfArchive && mfArchive.length) {
-        const list = mfArchive;   // manifest is written in numeric order already
+        const list = archiveByColor(mfArchive);
 
         /* Every cell is built up front, in file order, before any loading
            starts. Creating them as their images finished instead — which is
@@ -4720,7 +4820,7 @@
 
       // Fast path: the manifest already knows every file — warm them a few at
       // a time, low priority, so it never competes with what's on screen.
-      const mfArchive = SITE_MANIFEST && SITE_MANIFEST.archive;
+      const mfArchive = SITE_MANIFEST && archiveByColor(SITE_MANIFEST.archive || []);   // same order as the page
       if (mfArchive && mfArchive.length) {
         let n = 0;
         const CONCURRENCY = 3;
@@ -5129,9 +5229,9 @@
 
     function exitCustomMode() {
       const root = document.documentElement;
-      let returnTo = "dark";
-      try { returnTo = localStorage.getItem("themeBeforeCustom") || "dark"; } catch (e) {}
-      if (returnTo !== "light" && returnTo !== "dark") returnTo = "dark";
+      let returnTo = "light";   // light is the site default
+      try { returnTo = localStorage.getItem("themeBeforeCustom") || "light"; } catch (e) {}
+      if (returnTo !== "light" && returnTo !== "dark") returnTo = "light";
       root.setAttribute("data-theme", returnTo);
       try { localStorage.setItem("theme", returnTo); } catch (e) {}
       applyCustomColors(); // clears the inline overrides
@@ -5384,16 +5484,45 @@
      * ════════════════════════════════════════════════════════════════
      * Fills the About page from SITE.about in content.js. The markup keeps
      * its sections, so the page's entrance cascade is unchanged. */
+    /* Birthday, from SITE.about.born ("YYYY-MM-DD"). Uses the visitor's
+       own date, so it switches on at midnight wherever they are, every
+       year, with nothing to update. Shared by the About intro (the age)
+       and the birthday script at the end (balloons + confetti).
+         age      — age today
+         isToday  — today is the birthday
+         preview  — ?birthday is in the URL (to test on any day)
+         show     — celebrate: on the day, or in a preview
+         party    — the age being celebrated (in a preview on another
+                    day, the one coming up next birthday) */
+    function birthdayInfo(now = new Date()) {
+      const m = String((SITE.about && SITE.about.born) || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return { age: null, isToday: false, preview: false, show: false, party: null };
+      const [y, mo, d] = [+m[1], +m[2] - 1, +m[3]];
+      const hadBirthday = now >= new Date(now.getFullYear(), mo, d);
+      const age = now.getFullYear() - y - (hadBirthday ? 0 : 1);
+      const isToday = now.getMonth() === mo && now.getDate() === d;
+      const preview = new URLSearchParams(location.search).has("birthday");
+      return { age, isToday, preview, show: isToday || preview, party: isToday ? age : age + 1 };
+    }
+
     (function renderAbout() {
       const about = SITE.about;
       if (!about) return;
       const ARROW = '<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+      // Text sits in .hl spans: the grey highlight behind each line.
+      const hl = text => {
+        const span = document.createElement("span");
+        span.className = "hl";
+        if (text != null) span.textContent = text;
+        return span;
+      };
+
       // One .entry per item; \n becomes a line break.
       const entry = text => {
         const div = document.createElement("div");
         div.className = "entry";
-        const span = document.createElement("span");
+        const span = hl();
         text.split("\n").forEach((line, i) => {
           if (i) span.appendChild(document.createElement("br"));
           span.appendChild(document.createTextNode(line));
@@ -5402,9 +5531,58 @@
         return div;
       };
 
-      document.getElementById("about-bio").textContent = about.bio || "";
+      // {age} in the bio: worked out from `born`, so it never goes stale.
+      // On the birthday it reads "21🎉🥳" in its own span, which the
+      // birthday script uses to fire confetti (on open and on click).
+      const bday = birthdayInfo();
+      const bioText = hl();
+      const [before, after] = (about.bio || "").split("{age}");
+      bioText.append(before);
+      if (after !== undefined) {
+        if (bday.show) {
+          const ageEl = document.createElement("span");
+          ageEl.className = "bday-age";
+          ageEl.textContent = `${bday.party}🎉🥳`;
+          bioText.append(ageEl);
+        } else {
+          bioText.append(bday.age == null ? "" : String(bday.age));
+        }
+        bioText.append(after);
+      }
+      document.getElementById("about-bio").appendChild(bioText);
       const currently = document.getElementById("about-currently");
-      (about.currently || []).forEach(t => currently.appendChild(entry(t)));
+      // Currently: years in a narrow column on the left, title and place
+      // on the right (plain strings still work, without the years).
+      (about.currently || []).forEach(item => {
+        if (typeof item === "string") { currently.appendChild(entry(item)); return; }
+        const div = document.createElement("div");
+        div.className = "entry timeline-entry";
+        const yearsCell = document.createElement("span");
+        yearsCell.className = "entry-years";
+        const years = hl();
+        yearsCell.appendChild(years);
+        // The dash gets its own span so it can have a little air: in tight
+        // fonts it otherwise touches the digit before it.
+        String(item.years || "").split(/([–-])/).forEach(part => {
+          if (part === "–" || part === "-") {
+            const dash = document.createElement("span");
+            dash.className = "entry-dash";
+            dash.textContent = "–";
+            years.appendChild(dash);
+          } else if (part) years.appendChild(document.createTextNode(part));
+        });
+        const body = document.createElement("span");
+        body.className = "entry-body";
+        body.appendChild(hl(item.title || ""));
+        if (item.place) {
+          const place = document.createElement("span");
+          place.className = "entry-place";
+          place.appendChild(hl(item.place));
+          body.appendChild(place);
+        }
+        div.append(yearsCell, body);
+        currently.appendChild(div);
+      });
       const software = document.getElementById("about-software");
       (about.software || []).forEach(t => software.appendChild(entry(t)));
       const skills = document.getElementById("about-skills");
@@ -5416,15 +5594,34 @@
         item.className = "contact-item";
         const p = document.createElement("p");
         p.className = "ci-label";
-        p.textContent = label;
+        p.appendChild(hl(label));
         const a = document.createElement("a");
         a.href = url;
-        if (!url.startsWith("mailto:")) { a.target = "_blank"; a.rel = "noopener"; }
-        a.textContent = text;
-        a.insertAdjacentHTML("beforeend", ARROW);
+        if (/^https?:/i.test(url)) { a.target = "_blank"; a.rel = "noopener"; }   // web links only, not mailto:/tel:
+        // Arrow inside the highlight, so the grey runs under it too.
+        const linkText = hl(text);
+        linkText.insertAdjacentHTML("beforeend", ARROW);
+        a.appendChild(linkText);
         item.append(p, a);
         grid.appendChild(item);
       });
+    })();
+
+    /* Text highlight height: measure how tall the font's glyph box is
+       (per em), so .hl can pad exactly to the line height — see .hl. Re-run
+       once web fonts have loaded, since the fallback font differs. */
+    (function measureHighlight() {
+      const measure = () => {
+        const probe = document.createElement("span");
+        probe.textContent = "Hg";
+        probe.style.cssText = "position:absolute;visibility:hidden;font-size:100px;line-height:normal;font-family:var(--font);white-space:nowrap";
+        document.body.appendChild(probe);
+        const ratio = probe.getBoundingClientRect().height / 100;
+        probe.remove();
+        if (ratio > 0.5 && ratio < 2) document.documentElement.style.setProperty("--hl-content", ratio.toFixed(4));
+      };
+      measure();
+      document.fonts?.ready.then(measure);
     })();
 
     /* ════════════════════════════════════════════════════════════════
@@ -5664,6 +5861,399 @@
     })();
 
 
+  </script>
+
+
+  <!-- ════════════════════════════════════════════════════════════════
+       BIRTHDAY — on the birthday in SITE.about.born (6 January), every
+       year, on the About page only:
+         - a tied bouquet of balloons in each bottom corner; each floats
+           up on arrival and can be clicked to pop it;
+         - confetti from the "(21🎉🥳)" in the About intro when About
+           opens and when it's clicked.
+       To preview on any other day, open /?birthday and go to About.
+
+       Balloons: cartoon shapes with
+       realistic lighting: one light from the upper left, a soft and a
+       sharp highlight, darker edges, a warm glow where light passes
+       through the latex, soft shadows where balloons overlap, and the
+       latex slightly see-through so the page shows a little. Colours,
+       sizes, tilt and placement look random but are fixed (seeded).
+       ════════════════════════════════════════════════════════════════ -->
+  <style>
+    .bday {
+      position: fixed;
+      inset: auto 0 0 0;
+      height: 0;
+      z-index: 150;              /* above the grid, under the nav (200) */
+      pointer-events: none;      /* never blocks a click */
+      display: none;
+    }
+    body.is-about .bday.on { display: block; }
+    /* Only the balloons themselves catch clicks (to pop them); the gaps
+       between them, and the ribbons, let clicks through to the page. */
+    .bday-bob > g[transform] { pointer-events: visiblePainted; cursor: pointer; }
+    .bday-age { cursor: pointer; }
+    .bday-confetti {
+      position: fixed;
+      inset: 0;
+      z-index: 160;              /* over the balloons, under the nav */
+      pointer-events: none;
+      overflow: hidden;
+      perspective: 600px;        /* lets the strips flutter (rotateX) */
+    }
+    .bday-confetti i { position: absolute; display: block; will-change: transform, opacity; }
+    /* Blur behind the see-through latex — the balloon body's outline,
+       shifted into the foreignObject's 100 × 124 box. */
+    .bday-frost {
+      width: 100%;
+      height: 100%;
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
+      clip-path: path("M50 0 C84 0 100 26 100 54 C100 84 80 112 54 121 L46 121 C20 112 0 84 0 54 C0 26 16 0 50 0 Z");
+    }
+    .bday-bouquet {
+      --bw: min(38vw, 450px);
+      position: absolute;
+      bottom: calc(var(--bw) * -0.64);   /* ribbons, tie and the lowest balloons run off-screen */
+      width: var(--bw);
+    }
+    .bday-left  { left: -14px; }
+    .bday-right { right: -14px; }
+    .bday-bouquet svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      transform-origin: 48.2% 100%;      /* sways on the tie point */
+      animation: bday-sway 4.8s ease-in-out 1.6s infinite alternate;
+    }
+    .bday-right svg { animation-duration: 5.4s; animation-direction: alternate-reverse; }
+    /* Arrival: each balloon floats up on its own from below the screen,
+       a beat apart, swinging on its string as it comes. It rises a touch
+       past its spot, sinks back and settles, like something buoyant. Uses
+       the separate translate/rotate properties so it layers under the
+       ongoing float (transform). Replays every time About opens. */
+    .bday-bob {
+      transform-box: fill-box;
+      animation:
+        bday-arrive var(--adur, 2s) cubic-bezier(0.3, 0.7, 0.35, 1) var(--ad, 0s) both,
+        bday-bob var(--d, 3s) var(--e, ease-in-out) var(--o, 0s) infinite alternate;
+    }
+    @keyframes bday-arrive {
+      0%   { translate: 0 calc(100vh + 260px); rotate: var(--r0, 6deg); opacity: 0; }
+      10%  { opacity: 1; }
+      62%  { translate: 0 -16px; rotate: calc(var(--r0, 6deg) * -0.45); }
+      82%  { translate: 0 5px;   rotate: calc(var(--r0, 6deg) * 0.15); }
+      100% { translate: 0 0;     rotate: 0deg; opacity: 1; }
+    }
+    /* Tips on the knot (bottom centre of the balloon). */
+    .bday-wob {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: bday-wob var(--wd, 4s) var(--e, ease-in-out) var(--wo, 0s) infinite alternate;
+    }
+    @keyframes bday-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+    @keyframes bday-bob  { from { transform: translate(0, 0); } to { transform: translate(var(--dx, 0px), calc(var(--dy, 6px) * -1)); } }
+    @keyframes bday-wob  { from { transform: rotate(calc(var(--wr, 3deg) * -1)); } to { transform: rotate(var(--wr, 3deg)); } }
+    @media (max-width: 600px) { .bday-bouquet { --bw: 58vw; } }
+    @media (prefers-reduced-motion: reduce) {
+      .bday-bouquet, .bday-bouquet svg, .bday-bob, .bday-wob { animation: none; }
+    }
+  </style>
+  <script>
+  (function birthday() {
+    if (!birthdayInfo().show) return;   // see birthdayInfo() in the main script
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const W = 560, TIE = [270, 900];
+    const PALETTE = ["#b884ea", "#6cc644", "#ff8f22", "#4aa3e8", "#ef5060"];   // purple, green, orange, blue, red
+    // Seeded randomness: the bunches look random but are the same on every
+    // visit. Change SEEDS to get a different arrangement.
+    const SEEDS = { bl: 6104, br: 3389 };
+    let state = 1;
+    const reseed = n => { state = n >>> 0; };
+    const random = () => {   // mulberry32
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const rnd = (a, b) => a + random() * (b - a);
+    const pick = arr => arr[Math.floor(random() * arr.length)];
+    const shuffle = arr => arr.map(v => [random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+
+    // Colour helpers in HSL, so each balloon can drift a little in hue and
+    // lightness from its palette colour — no two quite the same.
+    const toHsl = hex => {
+      let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+      let h = 0, s = 0;
+      if (mx !== mn) {
+        const d = mx - mn;
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h *= 60;
+      }
+      return [h, s * 100, l * 100];
+    };
+    const hsl = (h, s, l) => `hsl(${((h % 360) + 360) % 360} ${Math.max(0, Math.min(100, s))}% ${Math.max(0, Math.min(100, l))}%)`;
+
+    // Each balloon moves on its own: a float (up/down plus a little
+    // sideways drift) on the whole balloon, and a wobble that tips the
+    // balloon on its knot like a tug on the string. Distances, angles,
+    // speeds, easing and start points all differ per balloon.
+    const EASES = ["ease-in-out", "cubic-bezier(0.45, 0, 0.55, 1)", "cubic-bezier(0.37, 0, 0.63, 1)", "cubic-bezier(0.65, 0, 0.35, 1)"];
+    // Motion uses its own (unseeded) randomness so it never shifts the
+    // seeded layout. drift() also draws two seeded numbers and discards
+    // them: the layout's colour variations depend on that sequence.
+    const mr = (a, b) => a + Math.random() * (b - a);
+    const mpick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const drift = () => {
+      rnd(0, 1); rnd(0, 1);
+      return `--d:${mr(2.4, 4.6).toFixed(2)}s;--o:${mr(-3, 0).toFixed(2)}s;--dy:${mr(4, 11).toFixed(1)}px;--dx:${mr(-5, 5).toFixed(1)}px;--e:${mpick(EASES)}` +
+        // arrival: start delay, how long the float up takes, starting swing
+        `;--ad:${mr(0, 1.1).toFixed(2)}s;--adur:${mr(1.8, 2.6).toFixed(2)}s;--r0:${mr(-10, 10).toFixed(1)}deg`;
+    };
+    const wobble = () =>
+      `--wd:${mr(2.8, 5.2).toFixed(2)}s;--wo:${mr(-4, 0).toFixed(2)}s;--wr:${mr(1.5, 4.5).toFixed(1)}deg;--e:${mpick(EASES)}`;
+
+    let uid = 0;
+    const ribbon = (x, y) => {
+      const d = `M${x} ${y} C ${x + rnd(-14, 14)} ${y + 70}, ${TIE[0] + (x - TIE[0]) * 0.35} ${TIE[1] - 160}, ${TIE[0]} ${TIE[1]}`;
+      return `<path d="${d}" fill="none" stroke="#c4c9ce" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="${d}" fill="none" stroke="#fdfdfd" stroke-width="1.2" stroke-linecap="round"/>`;
+    };
+
+    // Latex balloon, drawn upright around (0,0) at 100 wide × 124 tall,
+    // then placed with translate / rotate / scale.
+    function latex(p, b) {
+      const [h, s, l] = toHsl(b.color);
+      const H = h + rnd(-7, 7), S = s + rnd(-6, 4), L = l + rnd(-6, 5);
+      const id = `${p}${uid++}`;
+      const body = "M0 -62 C34 -62 50 -36 50 -8 C50 22 30 50 4 59 L-4 59 C-30 50 -50 22 -50 -8 C-50 -36 -34 -62 0 -62 Z";
+      const rad = b.tilt * Math.PI / 180, ky = 68 * b.scale;
+      const kx = b.x - Math.sin(rad) * ky, kyy = b.y + Math.cos(rad) * ky;   // knot in bouquet space
+      return `<g class="bday-bob" style="${drift()}" data-c="${hsl(H, S, L)}" data-x="${b.x.toFixed(1)}" data-y="${b.y.toFixed(1)}" data-s="${b.scale.toFixed(2)}">
+        ${ribbon(kx, kyy)}
+        <g transform="translate(${b.x} ${b.y}) rotate(${b.tilt}) scale(${b.scale})"><g class="bday-wob" style="${wobble()}">
+          <!-- frosted latex: whatever shows through the balloon is softly
+               blurred. An HTML backdrop blur cut to the balloon's shape;
+               kept outside the shadow filter, which would otherwise hide
+               the page from it. Browsers without support simply skip it. -->
+          <foreignObject x="-50" y="-62" width="100" height="124"><div class="bday-frost"></div></foreignObject>
+          <g filter="url(#${p}-shadow)">
+          <defs>
+            <!-- body: light from the upper left, deepening to the edge -->
+            <radialGradient id="${id}a" cx="34%" cy="28%" r="78%" fx="30%" fy="22%">
+              <stop offset="0"    stop-color="${hsl(H, S - 10, L + 26)}"/>
+              <stop offset="0.3"  stop-color="${hsl(H, S, L + 8)}"/>
+              <stop offset="0.72" stop-color="${hsl(H, S, L)}"/>
+              <stop offset="1"    stop-color="${hsl(H, S + 4, L - 18)}"/>
+            </radialGradient>
+            <!-- light passing through the latex: a warm glow low on the far side -->
+            <radialGradient id="${id}b" cx="66%" cy="74%" r="42%">
+              <stop offset="0" stop-color="${hsl(H + 4, S + 10, L + 16)}" stop-opacity="0.55"/>
+              <stop offset="1" stop-color="${hsl(H, S, L)}" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <path d="M-5 58 L5 58 L4.5 66 Q0 69 -4.5 66 Z" fill="${hsl(H, S, L - 14)}"/>
+          <path d="M-3 66 Q0 64 3 66" stroke="${hsl(H, S, L - 22)}" stroke-width="1.2" fill="none"/>
+          <path d="${body}" fill="url(#${id}a)" fill-opacity="0.9"/>
+          <path d="${body}" fill="url(#${id}b)"/>
+          <!-- soft window reflection + sharp specular -->
+          <ellipse cx="-19" cy="-30" rx="15" ry="10" transform="rotate(-35 -19 -30)" fill="url(#${p}-soft)"/>
+          <ellipse cx="-22" cy="-34" rx="5.5" ry="3.2" transform="rotate(-35 -22 -34)" fill="#fff" fill-opacity="0.92"/>
+          <ellipse cx="-31" cy="-6" rx="2.4" ry="6" transform="rotate(12 -31 -6)" fill="#fff" fill-opacity="0.3"/>
+          <!-- faint rim light along the shaded edge -->
+          <path d="M44 4 C42 26 28 44 10 53" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+        </g></g>
+      </g>`;
+    }
+
+    // Random bunch: pick slots from a loose fan (wide at the top, narrowing
+    // toward the tie), jitter each one, give it a size, tilt and colour.
+    function bouquet(p) {
+      reseed(SEEDS[p] || 1);
+      const SLOTS = [[110, 110], [250, 80], [395, 115], [50, 240], [180, 215], [320, 230], [460, 250],
+                     [115, 360], [255, 345], [395, 375], [190, 470], [330, 480],
+                     [180, 40], [325, 45], [30, 130], [480, 140], [255, 200], [40, 370], [470, 380], [255, 560]];
+      // Pulled in toward the middle of the bunch so the balloons overlap
+      // like a tightly tied bouquet.
+      const PACK = 0.8, CX = 255, CY = 290;
+      const slots = shuffle(SLOTS).slice(0, Math.round(rnd(13, 15)))
+        .map(([x, y]) => [CX + (x - CX) * PACK, CY + (y - CY) * PACK]);
+      // Colours: walk a shuffled palette so neighbours rarely repeat.
+      let pal = shuffle(PALETTE), pi = 0;
+      const items = slots.map(([x, y]) => ({
+        x: x + rnd(-14, 14), y: y + rnd(-14, 14),
+        scale: rnd(1.15, 1.42), tilt: (x - TIE[0]) / 18 + rnd(-6, 6),
+        color: pal[pi++ % pal.length],
+      }));
+      // A few low balloons trailing in toward the middle of the page (to
+      // the right for the left bunch, to the left for the right one),
+      // half sunk below the screen edge.
+      const LOW = [[500, 520], [610, 555], [400, 575]];
+      LOW.forEach(([x, y]) => items.push({
+        x: (p === "bl" ? x : W - x) + rnd(-18, 18), y: y + rnd(-14, 14),
+        scale: rnd(1.12, 1.35), tilt: (p === "bl" ? 1 : -1) * rnd(4, 14),
+        color: pal[pi++ % pal.length],
+      }));
+      // Fill the outer bottom corner (screen edge side), half sunk too.
+      const CORNER = [[10, 470], [80, 545], [-35, 560], [150, 600]];
+      CORNER.forEach(([x, y]) => items.push({
+        x: (p === "bl" ? x : W - x) + rnd(-12, 12), y: y + rnd(-12, 12),
+        scale: rnd(1.15, 1.38), tilt: (p === "bl" ? -1 : 1) * rnd(4, 14),
+        color: pal[pi++ % pal.length],
+      }));
+
+      // One bigger balloon from the middle of the bunch, drawn in front.
+      const mid = items.filter(b => b.y > 150 && b.y < 420);
+      const big = pick(mid.length ? mid : items);
+      big.scale = rnd(1.32, 1.46); big.tilt = rnd(-6, 6);
+      // Back to front: higher balloons behind, with a little shuffle.
+      items.sort((a, b) => (a.y + rnd(-40, 40)) - (b.y + rnd(-40, 40)));
+      items.splice(items.indexOf(big), 1);
+      items.push(big);
+
+      const defs = `
+        <filter id="${p}-shadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="5" dy="9" stdDeviation="7" flood-color="#000" flood-opacity="0.16"/>
+        </filter>
+        <radialGradient id="${p}-soft" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>`;
+      return `<svg viewBox="0 0 ${W} 900" aria-hidden="true"><defs>${defs}</defs>${
+        items.map(b => latex(p, b)).join("")}</svg>`;
+    }
+
+    const root = document.createElement("div");
+    root.className = "bday on";
+    root.setAttribute("aria-hidden", "true");
+    root.innerHTML = `
+      <div class="bday-bouquet bday-left">${bouquet("bl")}</div>
+      <div class="bday-bouquet bday-right">${bouquet("br")}</div>`;
+    document.body.appendChild(root);
+
+    /* ── Confetti ──────────────────────────────────────────────────
+       Bursts from the "(21🎉🥳)" in the About intro each time About
+       opens, and again whenever it's clicked. Same colours as the
+       balloons: little paper strips and dots that fly up, flutter and
+       fall under gravity. */
+    const burst = (el) => {
+      if (!el || reduceMotion) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      const layer = document.createElement("div");
+      layer.className = "bday-confetti";
+      document.body.appendChild(layer);
+      const G = 1100;   // gravity, px/s²
+      for (let i = 0; i < 70; i++) {
+        const piece = document.createElement("i");
+        const dot = Math.random() < 0.3;
+        const w = dot ? 4 : 3 + Math.random() * 3, h = dot ? 4 : 5 + Math.random() * 4;
+        piece.style.cssText = `left:${ox}px;top:${oy}px;width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;` +
+          `background:${PALETTE[i % PALETTE.length]};border-radius:${dot ? "50%" : "1px"}`;
+        layer.appendChild(piece);
+        // Thrown upward in a wide fan, then pulled down.
+        const ang = (-90 + (Math.random() * 2 - 1) * 70) * Math.PI / 180;
+        const v = 320 + Math.random() * 420;
+        const vx = Math.cos(ang) * v, vy = Math.sin(ang) * v;
+        const T = 1.6 + Math.random() * 0.9;
+        const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
+        const flip = 360 + Math.random() * 900;
+        const frames = [];
+        for (let k = 0; k <= 10; k++) {
+          const t = (k / 10) * T;
+          const drag = 1 - 0.18 * (k / 10);   // air slows the sideways throw
+          frames.push({
+            transform: `translate(${(vx * t * drag).toFixed(1)}px, ${(vy * t + 0.5 * G * t * t * 0.55).toFixed(1)}px) rotate(${(spin * k / 10).toFixed(0)}deg) rotateX(${(flip * k / 10).toFixed(0)}deg)`,
+            opacity: k < 7 ? 1 : 1 - (k - 6) / 4,
+          });
+        }
+        piece.animate(frames, { duration: T * 1000, easing: "linear", fill: "forwards" });
+      }
+      setTimeout(() => layer.remove(), 2800);
+    };
+    const ageEl = document.querySelector(".bday-age");
+    if (ageEl) {
+      ageEl.addEventListener("click", () => burst(ageEl));
+      // Each time About opens (body.is-about turns on), after its fade-in.
+      let wasAbout = document.body.classList.contains("is-about");
+      if (wasAbout) setTimeout(() => burst(ageEl), 500);
+      new MutationObserver(() => {
+        const isAbout = document.body.classList.contains("is-about");
+        if (isAbout && !wasAbout) setTimeout(() => burst(ageEl), 450);
+        wasAbout = isAbout;
+      }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    /* ── Pop! ───────────────────────────────────────────────────────
+       Click a balloon: it swells and bursts into a few shreds of its
+       own colour, with a short pop sound, and its ribbon drops away.
+       Popped balloons stay gone until the page is reloaded. */
+    let audio = null;
+    const popSound = () => {
+      try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        const len = Math.floor(audio.sampleRate * 0.09);
+        const buf = audio.createBuffer(1, len, audio.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5);
+        const src = audio.createBufferSource();
+        src.buffer = buf;
+        const band = audio.createBiquadFilter();
+        band.type = "bandpass"; band.frequency.value = 900 + Math.random() * 700; band.Q.value = 0.7;
+        const gain = audio.createGain();
+        gain.gain.value = 0.35;
+        src.connect(band).connect(gain).connect(audio.destination);
+        src.start();
+      } catch (e) {}
+    };
+    const NS = "http://www.w3.org/2000/svg";
+    root.addEventListener("click", e => {
+      const body = e.target.closest(".bday-bob > g[transform]");
+      if (!body) return;
+      const bob = body.parentNode;
+      if (bob.dataset.popped) return;
+      bob.dataset.popped = "1";
+      popSound();
+      if (reduceMotion) { bob.remove(); return; }
+
+      const svg = bob.ownerSVGElement;
+      const x = +bob.dataset.x, y = +bob.dataset.y, s = +bob.dataset.s, color = bob.dataset.c;
+      // Balloon: a quick swell, then gone.
+      const wob = body.querySelector(".bday-wob");
+      wob.style.transformOrigin = "50% 45%";
+      wob.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.14)", opacity: 1, offset: 0.6 }, { transform: "scale(1.2)", opacity: 0 }],
+                  { duration: 120, easing: "ease-out", fill: "forwards" });
+      // Shreds of latex flying out, then falling.
+      for (let i = 0; i < 9; i++) {
+        const shard = document.createElementNS(NS, "path");
+        const w = (6 + Math.random() * 9) * s, h = (3 + Math.random() * 5) * s;
+        shard.setAttribute("d", `M${-w / 2} 0 Q 0 ${-h} ${w / 2} 0 Q 0 ${h * 0.6} ${-w / 2} 0 Z`);
+        shard.setAttribute("fill", color);
+        shard.setAttribute("transform", `translate(${x} ${y})`);
+        svg.appendChild(shard);
+        const a = Math.random() * Math.PI * 2, d = (40 + Math.random() * 50) * s;
+        const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+        shard.animate([
+          { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${x + dx}px, ${y + dy}px) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(${x + dx * 1.2}px, ${y + dy + 160 * s}px) rotate(${Math.random() * 720}deg)`, opacity: 0 },
+        ], { duration: 900 + Math.random() * 400, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)", fill: "forwards" })
+          .finished.then(() => shard.remove());
+      }
+      // Ribbon drops and fades.
+      bob.querySelectorAll(":scope > path").forEach(r =>
+        r.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(220px)", opacity: 0 }],
+                  { duration: 900, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)", fill: "forwards" }));
+      setTimeout(() => bob.remove(), 1000);
+    });
+  })();
   </script>
 
 </body>

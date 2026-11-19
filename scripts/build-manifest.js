@@ -281,6 +281,66 @@ function readProject(folder) {
   return { cover, items };
 }
 
+/* ── colour (for sorting the archive by colour) ──────────────────────── */
+/* Decodes a tiny 24×24 copy of the image (or a frame 1s into a video) with
+   ffmpeg and boils it down to one colour:
+     h — dominant hue in degrees, weighted toward the saturated, bright
+         parts so a small red object on grey still reads as red
+     c — colourfulness 0–1 (≈ 0 for black, white and greys)
+     l — average lightness 0–1
+   Returns null if it can't be read; the site then puts that item
+   with the neutrals. */
+// 24×24 RGB pixels of a file, or null. ffmpeg first; for what it can't
+// read (animated WebP) fall back to macOS's built-in `sips` via a BMP.
+function tinyPixels(file, isVideo) {
+  try {
+    const args = ["-v", "error"];
+    if (isVideo) args.push("-ss", "1");
+    args.push("-i", file, "-frames:v", "1", "-vf", "scale=24:24", "-f", "rawvideo", "-pix_fmt", "rgb24", "-");
+    const buf = execFileSync("ffmpeg", args, { maxBuffer: 1 << 20, stdio: ["ignore", "pipe", "ignore"] });
+    if (buf.length >= 24 * 24 * 3) return buf;
+  } catch (e) {}
+  try {
+    const tmp = path.join(require("os").tmpdir(), `vegarem-color-${process.pid}.bmp`);
+    execFileSync("sips", ["-s", "format", "bmp", "-z", "24", "24", file, "--out", tmp], { stdio: "ignore" });
+    const b = fs.readFileSync(tmp);
+    fs.unlinkSync(tmp);
+    const off = b.readUInt32LE(10), w = b.readInt32LE(18), hRaw = b.readInt32LE(22), bpp = b.readUInt16LE(28);
+    const h = Math.abs(hRaw), step = bpp / 8, row = Math.ceil((w * step) / 4) * 4;
+    const out = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      const src = off + (hRaw > 0 ? h - 1 - y : y) * row;   // BMP rows are usually bottom-up
+      for (let x = 0; x < w; x++) {
+        const i = src + x * step, o = (y * w + x) * 3;
+        out[o] = b[i + 2]; out[o + 1] = b[i + 1]; out[o + 2] = b[i];   // BGR → RGB
+      }
+    }
+    return out;
+  } catch (e) {}
+  return null;
+}
+function colorOf(file, isVideo) {
+  try {
+    const buf = tinyPixels(file, isVideo);
+    if (!buf) return null;
+    let sx = 0, sy = 0, sw = 0, sc = 0, sl = 0, n = 0;
+    for (let i = 0; i + 2 < buf.length; i += 3) {
+      const r = buf[i] / 255, g = buf[i + 1] / 255, b = buf[i + 2] / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      const sat = mx ? d / mx : 0;
+      let h = 0;
+      if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      const w = sat * sat * mx;              // favour vivid, bright pixels
+      sx += Math.cos(h * Math.PI / 3) * w;
+      sy += Math.sin(h * Math.PI / 3) * w;
+      sw += w; sc += sat * mx; sl += (mx + mn) / 2; n++;
+    }
+    if (!n) return null;
+    const hue = sw ? ((Math.atan2(sy, sx) * 180 / Math.PI) + 360) % 360 : 0;
+    return { h: Math.round(hue), c: +(sc / n).toFixed(3), l: +(sl / n).toFixed(3) };
+  } catch (e) { return null; }
+}
+
 /* ── archive scanning ────────────────────────────────────────────────── */
 
 function readArchive() {
@@ -295,7 +355,10 @@ function readArchive() {
     const abs = path.join(absA, name);
     const d = measure(abs) || {};
     const isVid = VID_EXT.includes(path.extname(name).toLowerCase());
-    out.push({ src: `images/archive/${name}`, type: isVid ? "video" : "image", w: d.w || null, h: d.h || null });
+    const entry = { src: `images/archive/${name}`, type: isVid ? "video" : "image", w: d.w || null, h: d.h || null };
+    const color = colorOf(abs, isVid);
+    if (color) entry.color = color;
+    out.push(entry);
   }
   return out;
 }

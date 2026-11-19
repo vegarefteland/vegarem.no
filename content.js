@@ -45,7 +45,7 @@ const SITE = {
       year: "2026",
       keywords: ["Visual Identity", "Design System", "Student Project"],
       description:
-        "<strong>Student Project in collaboration with:</strong><br>Dorthea Førland Solem<br>Olga Nørager-Nielsen<br>Sofiia Kundriutskova\n\n\n<strong>Client:</strong><br>Arboretet i Bergen is a botanical garden located at Milde, just south of Bergen, Norway. Spanning over 300 acres, it houses one of the largest collections of trees, shrubs and plants in Scandinavia.\n\n\n<strong>Concept:</strong><br>Over six weeks, the project moved through market positioning research, analysis of long-term ambitions and values, target audience mapping, concept development, design strategy and the final visual identity itself.\n\nThe concept explores how one can control the uncontrollable. By this we mean finding systems within chaos and exploring how chaos can be used as an effect to spark curiosity. Controlling the uncontrollable plays on how the plants at \"Arboretet\" are wild, yet do not grow naturally in the area. \"Arboretet\" is a curated, living museum even though it does not appear that way at first glance.",
+        "<strong>Student Project in collaboration with:</strong><br>Dorthea Førland Solem, Olga Nørager-Nielsen & Sofiia Kundriutskova\n\n\n<strong>Client:</strong><br>Arboretet i Bergen is a botanical garden located at Milde, just south of Bergen, Norway. Spanning over 300 acres, it houses one of the largest collections of trees, shrubs and plants in Scandinavia.\n\n\n<strong>Concept:</strong><br>Over six weeks, the project moved through market positioning research, analysis of long-term ambitions and values, target audience mapping, concept development, design strategy and the final visual identity itself.\n\nThe concept explores how one can control the uncontrollable. By this we mean finding systems within chaos and exploring how chaos can be used as an effect to spark curiosity. Controlling the uncontrollable plays on how the plants at \"Arboretet\" are wild, yet do not grow naturally in the area. \"Arboretet\" is a curated, living museum even though it does not appear that way at first glance.",
     },
     {
       title: "Poster Design",
@@ -67,7 +67,7 @@ const SITE = {
       year: "2025–2026",
       keywords: ["Motion Graphics", "Animation"],
       description:
-        "Selection of motion and animation projects, made in school and personal work contexts.\n\n\n<strong>(01) Showreel</strong>\n\nPromotional video showcasing motion and design work.\n\nSoftware used: After Effects, Premiere Pro & Photoshop\n\n\n<strong>(02) Animation Course – Group Project</strong>\n\nSelected scene of my part in a group final assignment.\n\n<strong>In collaboration with:</strong><br><a href='https://swaydesign.no/' target='_blank' rel='noopener'>Jonathan Kindingstad<svg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5' stroke='currentColor' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></a><br>Elias Olai Skog\n\nSoftware used: After Effects, Premiere Pro, Photoshop & InDesign",
+        "Selection of motion and animation projects, made in school and personal work contexts.\n\n\n<strong>(01) Showreel:</strong><br>Promotional video showcasing motion and design work.\n\n\n<strong>(02) Animation Course – Group Project:</strong><br>Selected scene of my part in a group final assignment.\n\n<strong>In collaboration with:</strong><br><a href='https://swaydesign.no/' target='_blank' rel='noopener'>Jonathan Kindingstad<svg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5' stroke='currentColor' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></a> & <a href='https://eliasskog.no/' target='_blank' rel='noopener'>Elias Olai Skog<svg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5' stroke='currentColor' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></a>\n\n\nSoftware used: After Effects, Premiere Pro, Photoshop & InDesign",
     },
     {
       title: "Modular Desk Interface",
@@ -104,26 +104,32 @@ const SITE = {
 
 
   /* ── About ──────────────────────────────────────────────────────
+   * born:      birth date (YYYY-MM-DD) — {age} in the bio is worked out
+   *            from it, and on the birthday shows as e.g. (21🎉🥳)
    * bio:       the intro paragraph at the top
-   * currently: one entry per line — use \n for a line break inside one
+   * currently: one entry each — years (e.g. "2025–" for ongoing), title, and an
+   *            optional place line underneath
    * contact:   label above, text shown, and where the link goes
-   *            (mailto: for email; other links open in a new tab)
+   *            (mailto: for email, tel: for phone; web links open in a new tab)
    * software:  shown in two columns
    * skills:    shown in one column next to software
    * ────────────────────────────────────────────────────────────── */
   about: {
-    bio: "I'm Vegar (20), a second-year Design & Visual Communication student at the University of Bergen.",
+    born: "2006-01-06",
+    bio: "I'm Vegar ({age}), a second-year Design & Visual Communication student at the University of Bergen.",
 
     currently: [
-      "BA – Design & Visual Communication\nFaculty of Fine Art, Music and Design (University of Bergen)",
-      "Volunteer Designer\nBergen sikkerhetskonferanse 2028 (Bergen Security Conference 2028)",
+      { years: "2025–", title: "BA – Design & Visual Communication",
+        place: "Faculty of Fine Art, Music and Design (University of Bergen)" },
+      { years: "2026–", title: "Volunteer Designer",
+        place: "Bergen sikkerhetskonferanse 2028 (Bergen Security Conference 2028)" },
     ],
 
     contact: [
       { label: "Mail",      text: "vegarefteland@gmail.com", url: "mailto:vegarefteland@gmail.com" },
       { label: "Instagram", text: "@vegar.efteland",         url: "https://instagram.com/vegar.efteland" },
+      { label: "Phone",     text: "+47 465 14 663",          url: "tel:+4746514663" },
       { label: "LinkedIn",  text: "Vegar Efteland Melhus",   url: "https://www.linkedin.com/in/vegar-efteland-melhus-702684320/" },
-      { label: "Website",   text: "vegarem.no",              url: "https://vegarem.no" },
     ],
 
     software: [
