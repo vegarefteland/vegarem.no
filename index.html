@@ -22,7 +22,7 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261129023001" crossorigin>
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261129023832" crossorigin>
   <!-- The image covers that come first on the home grid (01, 02 and 04
        are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
@@ -32,6 +32,13 @@
        cache headers. Preloaded because the nav and home page use it on
        first paint. -->
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Analytics: GoatCounter (no cookies, no personal data; see Privacy in
+       the About footer). no_onload: the site counts its own page views
+       (see ANALYTICS in the main script), since it changes pages without
+       reloading. GoatCounter ignores localhost, so testing doesn't count. -->
+  <script data-goatcounter="https://vegarem.goatcounter.com/count"
+          data-goatcounter-settings='{"no_onload": true}'
+          async src="//gc.zgo.at/count.js" onload="window.__gcReady && window.__gcReady()"></script>
 
   <!-- Critical: runs before first paint — theme -->
   <style>
@@ -131,7 +138,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261129023001";
+    var MANIFEST_V = "20261129023832";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -2533,8 +2540,8 @@
           </button>
           <div class="info-panel" id="privacy-panel" hidden>
             <div class="info-section">
-              <p class="info-label">No tracking</p>
-              <p class="info-text">This site sets no cookies and uses no analytics, ads or trackers.</p>
+              <p class="info-label">Analytics</p>
+              <p class="info-text">This site counts visits with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>: which pages are viewed, where visitors come from, and rough device and country. It sets no cookies, stores no personal data and can't follow you across sites. No ads or other trackers.</p>
             </div>
             <div class="info-section">
               <p class="info-label">Hosting</p>
@@ -2774,8 +2781,55 @@
       return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
 
-    function pushPath(path, state) {
+    /* ════════════════════════════════════════════════════════════════
+     * ANALYTICS (GoatCounter — vegarem.goatcounter.com)
+     * ════════════════════════════════════════════════════════════════
+     * Page views: one per page shown (Home, each project, About, Archive),
+     * counted here because the site swaps pages without reloading.
+     * Closing About back to the page under it isn't counted again.
+     * Events (clicks worth knowing about): contact links, links in project
+     * descriptions, View next picks, opening images, collapse, back to
+     * top, and on the birthday, balloon pops and confetti. Calls made
+     * before GoatCounter's script has loaded wait in a queue. */
+    const gcQueue = [];
+    function gcSend(data) {
+      const gc = window.goatcounter;
+      if (gc && gc.count) { try { gc.count(data); } catch (e) {} }
+      else gcQueue.push(data);
+    }
+    window.__gcReady = () => { while (gcQueue.length) gcSend(gcQueue.shift()); };
+    function trackPage(path) {
+      path = path || window.location.pathname;
+      const slug = path.replace(/^\/+|\/+$/g, "");
+      const project = SITE.projects.find(p => slugify(p.title) === slug);
+      const title = !slug ? "Home" : slug === "about" ? "About" : slug === "archive" ? "Archive"
+                  : project ? project.title : "Not found";
+      gcSend({ path, title });
+    }
+    function trackEvent(name, title) {
+      gcSend({ path: name, title: title || name, event: true });
+    }
+    document.addEventListener("click", e => {
+      const t = e.target;
+      const contact = t.closest(".contact-item a");
+      if (contact) return trackEvent("contact-" + (contact.closest(".contact-item").querySelector(".ci-label")?.textContent || "link").trim().toLowerCase());
+      const descLink = t.closest(".project-desc a[href]");
+      if (descLink) { try { return trackEvent("link-" + new URL(descLink.href).hostname.replace(/^www\./, "")); } catch (err) { return; } }
+      const nextCard = t.closest("#view-next .project-card");
+      if (nextCard) return trackEvent("view-next-" + slugify(nextCard.getAttribute("aria-label") || ""));
+      if (t.closest(".archive-img")) return trackEvent("archive-image-open");
+      if (t.closest(".project-img-item, .project-hero") && !t.closest("button, a, .video-wrap")) return trackEvent("project-image-open");
+      if (t.closest(".collapse-btn")) return trackEvent(textCollapsed ? "text-expand" : "text-collapse");
+      if (t.closest(".top-btn")) return trackEvent("back-to-top");
+      if (t.closest(".bday-age")) return trackEvent("birthday-confetti");
+      if (t.closest(".bday-bob > g[transform]")) return trackEvent("birthday-balloon-pop");
+    }, true);   // capture: runs before handlers that change the state
+
+    // count: false for moves that aren't a new page view (closing About
+    // back to the page that was already under it).
+    function pushPath(path, state, count = true) {
       try { history.pushState(state, "", path); } catch(e) {}
+      if (count) trackPage(path);
     }
 
     /* Page transitions: fade the current page out, THEN swap. Rendering a
@@ -2871,7 +2925,7 @@
     function dismissAbout() {
       if (!aboutOpen) return;
       closeAbout();
-      pushPath(underlyingPath(), { page: currentPage });
+      pushPath(underlyingPath(), { page: currentPage }, false);
     }
     aboutEl.addEventListener("click", e => { if (e.target === aboutEl) dismissAbout(); });
     document.addEventListener("keydown", e => {
@@ -2893,7 +2947,7 @@
         closeAbout();
         // Asked for the page that's already underneath: just reveal it.
         if (pageId === currentPage && pageId !== "project") {
-          pushPath(underlyingPath(), { page: currentPage });
+          pushPath(underlyingPath(), { page: currentPage }, false);
           return;
         }
         // A different page: swap it in underneath straight away, while the
@@ -2985,12 +3039,13 @@
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.addEventListener("popstate", () => {
       const path = window.location.pathname;
-      if (path === "/about" && aboutIsOverlay()) { openAbout(); return; }
+      if (path === "/about" && aboutIsOverlay()) { openAbout(); trackPage(path); return; }
       // Back out of About to the page that was underneath: no page swap.
       if (aboutOpen && path === underlyingPath()) { closeAbout(); return; }
       // Elsewhere from About: swap underneath the fading overlay (see navigate).
-      if (aboutOpen) { closeAbout(); restoreFromPath(); return; }
+      if (aboutOpen) { closeAbout(); restoreFromPath(); trackPage(path); return; }
       leaveThen(restoreFromPath);
+      trackPage(path);
     });
 
     /* ── Shared video player controls ────────────────────────────────
@@ -5516,6 +5571,7 @@
       SITE_MANIFEST = m;
       restoreFromPath();
       renderNav();
+      trackPage();   // the page this visit landed on
       // The right page is open now: let the home page show again (it's
       // under About's solid overlay, or swapped out for a project).
       // About opened by the deep link keeps its fade-in off (.about-instant,
