@@ -22,7 +22,7 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261119015801" crossorigin>
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261129023001" crossorigin>
   <!-- The image covers that come first on the home grid (01, 02 and 04
        are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
@@ -57,6 +57,15 @@
     html[data-theme="custom"] body { background: var(--bg, #ffffff); }
   </style>
   <script>
+    // Deep link (e.g. a refresh on /about or a project): hide the home
+    // page until the router has opened the right one, or the home grid
+    // flashes up first. Removed in the init once routing is done.
+    (function () {
+      var p = new URLSearchParams(location.search).get("p");
+      var path = (p != null ? p : location.pathname).replace(/^\/+|\/+$/g, "");
+      if (path) document.documentElement.classList.add("boot-deep");
+      if (path === "about") document.documentElement.classList.add("boot-about");
+    })();
     (function () {
       // LIGHT ONLY: the site is always light and the theme toggle is hidden.
       // Set this to false to bring dark mode and the toggle back — all the
@@ -122,7 +131,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261119015801";
+    var MANIFEST_V = "20261129023001";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -214,6 +223,23 @@
       color: var(--fg);
     }
 
+    /* Grid overlay (add ?grid to the URL): the 12 columns, to check that
+       things line up. Never shown otherwise. */
+    .grid-overlay {
+      position: fixed;
+      inset: 0 var(--margin);
+      z-index: 9998;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    body.is-archive .grid-overlay { grid-template-columns: repeat(var(--archive-cols), minmax(0, 1fr)); }
+    body.is-archive .grid-overlay span:nth-child(n + 6) { display: none; }
+    @media (max-width: 1131px) { body.is-archive .grid-overlay span:nth-child(n + 4) { display: none; } }
+    @media (max-width: 799px)  { body.is-archive .grid-overlay span:nth-child(n + 3) { display: none; } }
+    .grid-overlay span { background: rgba(255, 40, 80, 0.08); box-shadow: inset 1px 0 rgba(255, 40, 80, 0.25), inset -1px 0 rgba(255, 40, 80, 0.25); }
+
     /* ─── Tokens ─────────────────────────────────────────────── */
     :root {
       --bg:         #ffffff;
@@ -240,7 +266,29 @@
       --hl-bg:      #f5f5f5;   /* text highlight: the pill grey, made opaque */
       --line:       #ebebeb;   /* dividing lines: a shade darker than the pill grey */
       --line-w:     1.5px;     /* their thickness */
-      --gap:        6px;
+      /* ── Site grid ──────────────────────────────────────────────
+         One 12-column grid used everywhere: --margin either side of the
+         page, --gutter between columns. Every layout snaps to it:
+           nav bar ........ full width between the margins
+           home cards ..... 2 across, 6 columns each
+           project page ... text 4 columns, images 8
+           View next ...... 3 across, 4 columns each
+           About .......... text 6 columns; its two-up lists 3 + 3
+           Archive ........ its own grid (below): 5 columns on the same
+                            margins and gutter, since 5 doesn't divide 12
+         --col is one column's width, measured from the page (each .page
+         is a size container), so spans are exact at any window size.
+         Add ?grid to the URL to see the columns. */
+      --cols:       12;
+      --margin:     16px;
+      --gutter:     16px;
+      --col:        calc((100cqw - (var(--cols) - 1) * var(--gutter)) / var(--cols));
+      --span-6:     calc(var(--col) * 6 + var(--gutter) * 5);
+      /* Archive grid: 5 equal columns (3 on tablets, 2 on phones), same
+         --margin and --gutter, so its outer edges match the site grid. */
+      --archive-cols: 5;
+      --acol:       calc((100cqw - (var(--archive-cols) - 1) * var(--gutter)) / var(--archive-cols));
+      --gap:        6px;   /* between images inside a project (tighter than the grid) */
       /* Text rhythm, shared by every text block on the site:
          body text 15px at --text-lh; --para-gap between paragraphs and
          entries; --tag-gap from a pill heading to its text. */
@@ -305,6 +353,10 @@
       --placeholder:#d4d4d4;
       --hl-bg:      var(--pill-bg);
     }
+
+    /* Archive grid on smaller screens (after the tokens, so it wins). */
+    @media (max-width: 1131px) { :root { --archive-cols: 3; } }
+    @media (max-width: 799px)  { :root { --archive-cols: 2; } }
 
     /* ─── Base ───────────────────────────────────────────────── */
     body {
@@ -378,17 +430,23 @@
     /* ─── Pages ──────────────────────────────────────────────── */
     strong, b { font-weight: 500; }
 
+    /* Deep-link boot (see the <head> script): no home grid flash, and
+       About appears at once rather than fading in over it. */
+    html.boot-deep #page-home { visibility: hidden; }
+    html.boot-about #page-about,
+    #page-about.about-instant { animation: none !important; }   /* opened by a deep link: no fade-in (see init) */
     .page {
       display: none;
       min-height: 100vh;
-      padding: 78px 16px 40px;
-      animation: pageIn 460ms var(--ease-out) both;
+      padding: 78px var(--margin) 40px;
+      container-type: inline-size;   /* lets --col measure the page */
+      animation: pageIn 460ms var(--ease-out) backwards;   /* backwards, not both: once done it lets go, leaving no transform to trap fixed children */
     }
     .page.active { display: block; }
 
     @keyframes pageIn {
       from { opacity: 0; transform: translateY(14px) scale(0.99); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
+      to   { opacity: 1; transform: none; }   /* none, not translateY(0): a leftover transform would pin fixed children to the page */
     }
 
     /* The page on screen fades and lifts away before the next one comes in
@@ -425,8 +483,8 @@
     .top-nav {
       position: fixed;
       top: 16px;
-      left: 16px;
-      right: 16px;
+      left: var(--margin);
+      right: var(--margin);
       height: 42px;
       display: flex;
       align-items: center;
@@ -523,7 +581,7 @@
        changes size; !important because the theme and pill-style rules
        all set their own border colours and shadows. */
     .nav-pill, .project-label, .project-arrow, .project-keyword,
-    .section-tag, .info-btn, .focus-btn, .book-auto, .video-play, .icon-btn,
+    .section-tag, .info-btn, .collapse-btn, .top-btn, .book-auto, .video-play, .icon-btn,
     .mute-btn, .volume-wrap, .lightbox-close, .lightbox-prev, .lightbox-next {
       border-color: transparent !important;
       box-shadow: none !important;
@@ -534,7 +592,8 @@
     [data-theme="dark"] .project-arrow,
     [data-theme="dark"] .section-tag,
     [data-theme="dark"] .info-btn,
-    [data-theme="dark"] .focus-btn {
+    [data-theme="dark"] .collapse-btn,
+    [data-theme="dark"] .top-btn {
       border-color: rgba(255, 255, 255, 0.07);
     }
 
@@ -617,7 +676,7 @@
     .project-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
+      gap: var(--gutter);   /* 2 across = 6 columns each */
       padding: 0;
     }
 
@@ -844,7 +903,7 @@
 
     /* ─── ── ABOUT PAGE ────────────────────────────────────────── */
     .about-wrap {
-      max-width: 600px;
+      max-width: var(--span-6);   /* 6 columns */
       padding-top: 8px;
     }
 
@@ -917,7 +976,7 @@
     .contact-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: var(--para-gap) 40px;
+      gap: var(--para-gap) var(--gutter);   /* 3 + 3 columns */
     }
     @media (max-width: 500px) {
       .contact-grid {
@@ -956,7 +1015,7 @@
     .skills-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0 40px;
+      gap: 0 var(--gutter);   /* 3 + 3 columns */
     }
     /* Software runs down in two columns of four, so it's no longer twice
        the height of Skills next to it. Filled top-to-bottom, then across. */
@@ -967,20 +1026,33 @@
       grid-auto-columns: max-content;
       column-gap: 16px;
     }
+    /* List entries (Software, Skills) each get their own grey box with a
+       hairline of white between them, instead of the boxes touching and
+       stacking into a jagged staircase. */
+    #about-software .entry + .entry,
+    #about-skills .entry + .entry { margin-top: 4px; }
+    #about-software .entry .hl,
+    #about-skills .entry .hl { white-space: nowrap; }
+    /* Phones: Software and Skills stack instead of squeezing side by side
+       (which wrapped "Graphic Design" onto two lines). */
+    @media (max-width: 600px) {
+      .skills-row { grid-template-columns: 1fr; }
+      #about-skills { margin-top: 32px; }
+    }
 
 
     .about-divider {
       border: none;
       border-top: var(--line-w) solid var(--line);
       margin: 32px 0;
-      width: calc(100vw - 16px - 16px);
+      width: 100cqw;   /* full grid width, margin to margin */
     }
 
     .about-footer {
       margin-top: 64px;
       padding-top: 20px;
       border-top: var(--line-w) solid var(--line);
-      width: calc(100vw - 16px - 16px);
+      width: 100cqw;   /* full grid width, margin to margin */
       font-size: 12.5px;
       color: var(--muted);
       line-height: 1.5;
@@ -1062,7 +1134,7 @@
     .archive-intro {
       font-size: 15px;
       font-weight: 400;
-      max-width: 600px;
+      max-width: calc(var(--acol) * 3 + var(--gutter) * 2);   /* middle 3 archive columns */
       line-height: var(--text-lh);
       margin-bottom: 28px;
       /* Centred above the archive grid (the one centred text block). */
@@ -1200,12 +1272,12 @@
         height: auto;
         min-height: 100vh;
         overflow: visible;
-        padding: 78px 16px 40px;
+        padding: 78px var(--margin) 40px;
         z-index: auto;
         background: none;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
-        animation: pageIn 460ms var(--ease-out) both;
+        animation: pageIn 460ms var(--ease-out) backwards;   /* backwards, not both: once done it lets go, leaving no transform to trap fixed children */
       }
       /* The rule above outranks the shared .page-leaving fade-out. */
       #page-about.active.page-leaving { animation: pageOut 200ms ease both; }
@@ -1362,12 +1434,15 @@
     .archive-img { cursor: zoom-in; }
 
     /* ─── Project Detail Page ────────────────────────────────── */
+    /* Text on columns 1–4, images on 5–12. */
     .project-layout {
       display: grid;
-      grid-template-columns: 400px 1fr;
-      gap: 40px;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      column-gap: var(--gutter);
       align-items: start;
     }
+    .project-layout > .project-left  { grid-column: 1 / span 4; }
+    .project-layout > .project-right { grid-column: 5 / -1; }
 
     .project-left {
       position: sticky;
@@ -1393,9 +1468,33 @@
       flex-direction: column;
       min-height: calc(100vh - 78px - 24px);
     }
-    .project-page-keywords {
+    /* Foot of the text column: the keyword pills. */
+    .project-foot {
       margin-top: auto;
       padding-top: 24px;
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    /* Back to top: fixed to the bottom of the screen, so the nav bar
+       hiding/showing (which moves the text column) never moves it. With
+       the text showing it sits at the right end of the text column (its
+       right edge on the column-4 grid line), level with the keyword row;
+       collapsed, it glides to the white strip on the left. */
+    .project-layout > .top-btn {
+      position: fixed;
+      bottom: 24px;
+      left: calc(var(--margin) + var(--col) * 4 + var(--gutter) * 3 - var(--pill-h));
+      z-index: 6;
+      transition: left var(--nav-dur) var(--nav-ease), opacity 200ms ease;
+    }
+    .project-layout.text-collapsed > .top-btn { left: var(--margin); }
+    @media (max-width: 860px) {
+      .project-layout > .top-btn { left: auto; right: var(--margin); }
+    }
+    .project-page-keywords {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -1529,7 +1628,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--gap);
-      padding-right: 16px;
+      transform-origin: 100% 0;   /* the collapse animation scales from the top-right corner */
     }
 
     .project-hero {
@@ -1630,6 +1729,7 @@
        with top rather than a translateY: .icon-btn scales itself on :active
        via transform, and a translate here would be overwritten mid-press. */
     .book .book-nav { position: absolute; top: calc(50% - 15px); z-index: 2; }
+    .book .book-nav svg { width: 13px; height: 13px; display: block; }
     .book .book-nav.prev { left: 12px; }
     .book .book-nav.next { right: 12px; }
     .book .icon-btn:disabled { opacity: 0.35; cursor: default; transform: none; }
@@ -1881,7 +1981,7 @@
       cursor: pointer;
       transition: opacity 200ms ease, transform 200ms var(--ease-out);
     }
-    .icon-btn svg { width: 14px; height: 14px; display: block; }
+    .icon-btn svg { width: 13px; height: 13px; display: block; }   /* arrows match the card arrow */
     .icon-btn:hover { opacity: 0.75; }
     .icon-btn:active { transform: scale(0.94); }
     [data-theme="dark"] .icon-btn { border-color: rgba(255, 255, 255, 0.07); }
@@ -1929,7 +2029,7 @@
      * surface for all of them at once.
      *
      * Built from layered background-images rather than pseudo-elements,
-     * because .focus-btn already uses ::after for its
+     * because .collapse-btn already uses ::after for its
      * sheen and would collide. Colours come through --pill-ink so text and
      * icons stay legible on a surface that ignores the theme (aurora).
      * ═══════════════════════════════════════════════════════════════ */
@@ -1947,7 +2047,7 @@
 
     .nav-pill, .project-label, .project-arrow, .section-tag,
     .info-btn, .video-play, .icon-btn,
-    .mute-btn, .volume-wrap, .focus-btn {
+    .mute-btn, .volume-wrap, .collapse-btn, .top-btn {
       color: var(--pill-ink);
       transition: background 280ms var(--ease-out), box-shadow 280ms var(--ease-out),
                   color 280ms ease, filter 200ms ease;
@@ -1970,7 +2070,7 @@
 
        On top sits a faint iridescent wash that shifts as you approach, which
        is the holographic part. It's a background layer rather than a
-       pseudo-element because .focus-btn already uses ::after for its own
+       pseudo-element because .collapse-btn already uses ::after for its own
        sheen. */
     html[data-pill="liquid"] .nav-pill,
     html[data-pill="liquid"] .project-label,
@@ -1981,7 +2081,8 @@
     html[data-pill="liquid"] .icon-btn,
     html[data-pill="liquid"] .mute-btn,
     html[data-pill="liquid"] .volume-wrap,
-    html[data-pill="liquid"] .focus-btn {
+    html[data-pill="liquid"] .collapse-btn,
+    html[data-pill="liquid"] .top-btn {
       background:
         linear-gradient(115deg,
           rgba(255,120,190,0.10) 0%,  rgba(120,200,255,0.12) 22%,
@@ -2018,7 +2119,8 @@
     html[data-pill="liquid"] .icon-btn,
     html[data-pill="liquid"] .mute-btn,
     html[data-pill="liquid"] .volume-wrap,
-    html[data-pill="liquid"] .focus-btn {
+    html[data-pill="liquid"] .collapse-btn,
+    html[data-pill="liquid"] .top-btn {
         backdrop-filter: blur(1.5px) saturate(175%) brightness(1.04) url(#pill-lens);
         -webkit-backdrop-filter: blur(1.5px) saturate(175%) brightness(1.04) url(#pill-lens);
       }
@@ -2030,7 +2132,8 @@
     html[data-pill="liquid"] .icon-btn:hover,
     html[data-pill="liquid"] .video-play:hover,
     html[data-pill="liquid"] .info-btn:hover,
-    html[data-pill="liquid"] .focus-btn:hover {
+    html[data-pill="liquid"] .collapse-btn:hover,
+    html[data-pill="liquid"] .top-btn:hover {
       background-position: 100% 50%, 0 0, 0 0;
     }
 
@@ -2049,7 +2152,8 @@
     html[data-pill="aurora"] .icon-btn,
     html[data-pill="aurora"] .mute-btn,
     html[data-pill="aurora"] .volume-wrap,
-    html[data-pill="aurora"] .focus-btn {
+    html[data-pill="aurora"] .collapse-btn,
+    html[data-pill="aurora"] .top-btn {
       background:
         radial-gradient(115% 135% at 50% 8%,
           color-mix(in srgb, var(--pill-solid) 92%, #ffffff) 0%,
@@ -2075,7 +2179,7 @@
     html[data-pill="aurora"] .icon-btn:hover,
     html[data-pill="aurora"] .video-play:hover,
     html[data-pill="aurora"] .info-btn:hover,
-    html[data-pill="aurora"] .focus-btn:hover { background-position: 50% 55%; }
+    html[data-pill="aurora"] .collapse-btn:hover, html[data-pill="aurora"] .top-btn:hover { background-position: 50% 55%; }
 
     /* Aurora is solid, so it loses the hairline that only reads on glass. */
     html[data-pill="aurora"] [data-theme="dark"] .nav-pill { border-color: rgba(255,255,255,0.18); }
@@ -2083,7 +2187,7 @@
     @media (prefers-reduced-motion: reduce) {
       .nav-pill, .project-label, .project-arrow, .section-tag,
       .info-btn, .video-play, .icon-btn,
-      .mute-btn, .volume-wrap, .focus-btn { transition: none; }
+      .mute-btn, .volume-wrap, .collapse-btn, .top-btn { transition: none; }
     }
 
     /* Phones: the volume bar and the button row are ~110px and ~150px wide,
@@ -2197,17 +2301,19 @@
     .view-next-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+      gap: var(--gutter);   /* 3 across = 4 columns each */
     }
     @media (max-width: 760px) {
       .view-next-grid { grid-template-columns: 1fr; }
       .view-next { margin-top: 48px; }
     }
 
-    /* ─── Focus mode ─────────────────────────────────────────── */
+    /* ─── Collapse text panel ────────────────────────────────── */
 
-    /* Icon-only pill button — sits in the tags row alongside Description/Year */
-    .focus-btn {
+    /* Icon-only pill at the right end of the tags row. Hides the text
+       column so the images take the full width; while hidden it sits on
+       the first image's top-left corner to bring the text back. */
+    .collapse-btn, .top-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -2227,137 +2333,71 @@
       animation-delay: 120ms;
       transition: opacity 200ms ease;
     }
-    .focus-btn:hover { opacity: 0.7; }
-    .focus-btn svg { width: 11px; height: 11px; display: block; }
-    @media (max-width: 860px) { .focus-btn { display: none; } }
+    .collapse-btn:hover, .top-btn:hover { opacity: 0.7; }
+    .collapse-btn svg, .top-btn svg { width: 13px; height: 13px; display: block; }   /* same as the card arrow */
+    .collapse-btn, .top-btn { width: var(--pill-h); padding: 0; }   /* square, so the strip beside the images fits it exactly */
+    .section-tags-row .collapse-btn { margin-left: auto; }
+    .collapse-btn .icon-expand { display: none; }
 
-    .focus-mode {
-      position: fixed;
-      inset: 0;
-      z-index: 9998;
-      background: #000;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 420ms ease;
+    @media (min-width: 861px) {
+      /* Images take the full width less a strip on the left just wide
+         enough for the button plus one gutter. */
+      .project-layout.text-collapsed > .project-right {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        margin-left: calc(var(--pill-h) + var(--gutter));
+      }
+      /* The text column stays (sticky, zero height) only to carry the
+         button, laid over the top-left of the images. */
+      .project-layout.text-collapsed > .project-left {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        z-index: 5;
+        pointer-events: none;
+      }
+      /* Shrink it to nothing only once the text has gone: doing it while
+         the text slides out pulled the keyword row and back-to-top button
+         up the screen in the first frame. */
+      .project-layout.text-collapsed:not(.text-leaving) > .project-left {
+        height: 0;
+        min-height: 0 !important;   /* beats the keyword column's full-screen height (incl. body.nav-up) */
+      }
+      /* While the text is being shoved out (.text-leaving) it stays as it
+         was, at its old width (set inline), over the left of the growing
+         images; only once it's gone does the panel shrink to the button. */
+      .project-layout.text-leaving > .project-left { justify-self: start; }
+      .project-layout.text-collapsed:not(.text-leaving) .project-left > :not(.section-tags-row),
+      .project-layout.text-collapsed:not(.text-leaving) .section-tags-row > :not(.collapse-btn) { display: none; }
+      /* In that white strip, level with the top of the images. */
+      .project-layout.text-collapsed:not(.text-leaving) .collapse-btn {
+        margin: 0;
+        pointer-events: auto;
+      }
+      .project-layout.text-collapsed:not(.text-leaving) .collapse-btn .icon-collapse { display: none; }
+      .project-layout.text-collapsed:not(.text-leaving) .collapse-btn .icon-expand { display: block; }
     }
-    .focus-mode.open {
-      opacity: 1;
-      pointer-events: all;
-    }
-
-    .focus-close {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 9999;
-      width: 36px;
-      height: 36px;
-      border-radius: calc(36px * var(--pill-round));
-      border: 1px solid rgba(255,255,255,0.12);
-      background: rgba(255,255,255,0.08);
-      backdrop-filter: blur(22px) saturate(1.6);
-      -webkit-backdrop-filter: blur(22px) saturate(1.6);
-      color: rgba(255,255,255,0.7);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transition: opacity 280ms ease, color 200ms ease;
-      pointer-events: none;
-    }
-    .focus-mode.open .focus-close { opacity: 1; pointer-events: all; }
-    .focus-close:hover { color: #fff; }
-    .focus-close svg { width: 14px; height: 14px; }
-
-    /* Scrollable column — same gap and feel as the project right column */
-    .focus-scroll {
-      height: 100vh;
-      overflow-y: scroll;
-      scrollbar-width: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--gap);
-      padding: 40px 0 60px;
-      box-sizing: border-box;
-    }
-    .focus-scroll::-webkit-scrollbar { display: none; }
-
-    /* Near full-width so every detail is visible; capped for ultra-wide screens */
-    .focus-item {
-      width: min(2200px, 95vw);
-      position: relative;
-    }
-
-    .focus-item img,
-    .focus-item video {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: var(--media-radius);
-      user-select: none;
-    }
-
-    /* Grid rows inside focus mode — reproduces project-img-grid / project-row-grid */
-    .focus-grid-row {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: repeat(var(--fcols, 2), 1fr);
-      gap: var(--gap);
-    }
-    .focus-grid-row img,
-    .focus-grid-row video {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: var(--media-radius);
-      user-select: none;
-    }
-
-    /* Flush group in focus mode — mirrors .project-flush-group: items sit
-       together with no gaps, only the group's outer corners rounded. */
-    .focus-flush-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-    }
-    .focus-flush-group .focus-grid-row { gap: 0; }
-    .focus-flush-group img,
-    .focus-flush-group video { border-radius: 0; }
-
-    .focus-flush-group > img:first-child,
-    .focus-flush-group > video:first-child,
-    .focus-flush-group > .focus-grid-row:first-child > :first-child {
-      border-top-left-radius: var(--proj-radius);
-    }
-    .focus-flush-group > img:first-child,
-    .focus-flush-group > video:first-child,
-    .focus-flush-group > .focus-grid-row:first-child > :last-child {
-      border-top-right-radius: var(--proj-radius);
-    }
-    .focus-flush-group > img:last-child,
-    .focus-flush-group > video:last-child,
-    .focus-flush-group > .focus-grid-row:last-child > :first-child {
-      border-bottom-left-radius: var(--proj-radius);
-    }
-    .focus-flush-group > img:last-child,
-    .focus-flush-group > video:last-child,
-    .focus-flush-group > .focus-grid-row:last-child > :last-child {
-      border-bottom-right-radius: var(--proj-radius);
-    }
+    /* While the collapse animation runs, the text column's own
+       transitions (its height and top, used when the nav bar hides) are
+       paused, or they'd drag the images down mid-animation. Only during
+       it: afterwards the text moves up/down with the nav bar as usual. */
+    .project-layout.collapsing .project-left,
+    .project-layout.collapsing .project-left * { transition: none !important; }
+    /* Once the page has shown, toggling must not replay the text's
+       entrance fade. */
+    .project-layout.settled .project-left .section-tag,
+    .project-layout.settled .project-left .project-desc,
+    .project-layout.settled .collapse-btn,
+    .project-layout.settled .top-btn { animation: none !important; opacity: 1; }
+    .project-layout.settled .collapse-btn:hover,
+    .project-layout.settled .top-btn:hover { opacity: 0.7; }   /* keep the hover dim after the first toggle */
+    @media (max-width: 860px) { .collapse-btn { display: none; } }
 
     @media (max-width: 860px) {
-      .project-layout {
-        grid-template-columns: 1fr;
-      }
+      .project-layout > .project-left,
+      .project-layout > .project-right { grid-column: 1 / -1; }   /* stacked */
       .project-left { position: static; }
       .project-left.has-keywords { min-height: 0; }   /* stacked: just follow the text */
-      .project-page-keywords { padding-top: 16px; }
-      .project-right { padding-right: 0; }
+      .project-foot { padding-top: 16px; }
     }
 
     /* ─── Stagger for project grid ───────────────────────────── */
@@ -2478,7 +2518,7 @@
             </div>
             <div class="info-section">
               <p class="info-label">Last Updated</p>
-              <p class="info-text"><!--LAST_UPDATED-->Nov 19. 2026<!--/LAST_UPDATED--></p>
+              <p class="info-text"><!--LAST_UPDATED-->Nov 29. 2026<!--/LAST_UPDATED--></p>
             </div>
             <p class="info-version">v3.2</p>
           </div>
@@ -2532,17 +2572,6 @@
        ══════════════════════════════════════════════════════════════ -->
   <div id="page-project" class="page" aria-label="Project"></div>
 
-  <!-- Focus mode -->
-  <div class="focus-mode" id="focus-mode" role="dialog" aria-modal="true" aria-label="Focus view">
-    <button class="focus-close" id="focus-close" aria-label="Exit focus">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-    </button>
-    <!-- data-lenis-prevent: this column does its own scrolling. Lenis is
-         stopped while focus mode is open, so this is belt-and-braces — but
-         with touch smoothed it's the one place a nested scroller could
-         otherwise hand its gesture to the page behind. -->
-    <div class="focus-scroll" id="focus-scroll" data-lenis-prevent></div>
-  </div>
 
   <!-- Lightbox -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
@@ -2552,13 +2581,13 @@
       </svg>
     </button>
     <button class="lightbox-prev" id="lightbox-prev" aria-label="Previous">
-      <svg viewBox="0 0 12 12" fill="none" width="12" height="12">
-        <path d="M7.5 2L2.5 6L7.5 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg viewBox="0 0 12 12" fill="none" width="13" height="13">
+        <path d="M10 6H2M2 6L5 3M2 6L5 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
     <button class="lightbox-next" id="lightbox-next" aria-label="Next">
-      <svg viewBox="0 0 12 12" fill="none" width="12" height="12">
-        <path d="M4.5 2L9.5 6L4.5 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg viewBox="0 0 12 12" fill="none" width="13" height="13">
+        <path d="M2 6H10M10 6L7 3M10 6L7 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
     <div id="lightbox-wrap">
@@ -2829,7 +2858,7 @@
     function closeAbout() {
       if (!aboutOpen) return;
       aboutOpen = false;
-      aboutEl.classList.remove("about-open");
+      aboutEl.classList.remove("about-open", "about-instant");
       aboutEl.classList.add("about-closing");
       clearTimeout(aboutTimer);
       if (aboutScroll) aboutScroll.stop();
@@ -2996,7 +3025,7 @@
     }
 
     function addVideoActions(video, wrap, src, opts) {
-      const iconReplay = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/></svg>`;
+      const iconReplay = `<svg viewBox="0 0 12 12" fill="none"><path d="M2.2 6A3.8 3.8 0 1 0 3.3 3.3M3.3 3.3V0.9M3.3 3.3H5.7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       const iconExpand = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 9 4 4 9 4"/><polyline points="15 4 20 4 20 9"/><polyline points="20 15 20 20 15 20"/><polyline points="9 20 4 20 4 15"/></svg>`;
 
       const row = document.createElement("div");
@@ -3048,8 +3077,8 @@
      * ════════════════════════════════════════════════════════════════ */
     function buildBook(pages) {
       const n = pages.length;
-      const chevL = `<svg viewBox="0 0 12 12" fill="none"><path d="M7.5 2L2.5 6L7.5 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-      const chevR = `<svg viewBox="0 0 12 12" fill="none"><path d="M4.5 2L9.5 6L4.5 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const chevL = `<svg viewBox="0 0 12 12" fill="none"><path d="M10 6H2M2 6L5 3M2 6L5 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const chevR = `<svg viewBox="0 0 12 12" fill="none"><path d="M2 6H10M10 6L7 3M10 6L7 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
       const book = document.createElement("div");
       book.className = "book";
@@ -3449,20 +3478,27 @@
         ? `<div class="project-page-keywords">${words.map(w => `<span class="section-tag">${w}</span>`).join("")}</div>`
         : "";
 
+      textCollapsed = false;   // every project opens with its text showing
       page.innerHTML = `
-        <div class="project-layout">
-          <div class="project-left${words.length ? " has-keywords" : ""}">
+        <div class="project-layout${textCollapsed ? " text-collapsed" : ""}">
+          <div class="project-left has-keywords">
             <div class="section-tags-row">
               <span class="section-tag">Description</span>
               ${yearPill}
-              <button class="focus-btn" id="focus-btn" aria-label="Enter focus view">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              <button class="collapse-btn" type="button" aria-label="${textCollapsed ? "Show text" : "Hide text"}" aria-expanded="${textCollapsed ? "false" : "true"}">
+                <svg class="icon-collapse" viewBox="0 0 12 12" fill="none"><path d="M1.5 2V10M10.5 6H4.5M4.5 6L7.5 3M4.5 6L7.5 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg class="icon-expand" viewBox="0 0 12 12" fill="none"><path d="M1.5 2V10M4.5 6H10.5M10.5 6L7.5 3M10.5 6L7.5 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </div>
             <div class="project-desc" data-nosnippet>${paragraphs}</div>
-            ${keywordRow}
+            <div class="project-foot">
+              ${keywordRow}
+            </div>
           </div>
           <div class="project-right" id="project-right"></div>
+          <button class="top-btn" type="button" aria-label="Back to top">
+            <svg viewBox="0 0 12 12" fill="none"><path d="M6 10V2M6 2L3 5M6 2L9 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
         <section class="view-next" id="view-next" aria-label="More projects"></section>
       `;
@@ -4299,6 +4335,7 @@
       document.title = page ? `${page} – ${site}` : site;
       // Lets page-specific extras (the birthday balloons) show on About only.
       document.body.classList.toggle("is-about", aboutOpen || currentPage === "about");
+      document.body.classList.toggle("is-archive", currentPage === "archive" && !aboutOpen);
       const heading = document.getElementById("page-heading");
       if (heading) heading.textContent = page || site;
     }
@@ -4517,9 +4554,12 @@
 
       grid.style.width = "";           // canvas mode sets an explicit plane width
 
-      const GAP  = 35;
+      // On the archive grid: its column count (--archive-cols: 5, 3 on
+      // tablets, 2 on phones) and the site gutter between images.
+      const css  = getComputedStyle(grid);
+      const GAP  = parseFloat(css.getPropertyValue("--gutter")) || 16;
       const W    = grid.offsetWidth;
-      const cols = W >= 1100 ? 5 : W >= 768 ? 3 : 2;
+      const cols = parseInt(css.getPropertyValue("--archive-cols"), 10) || 5;
       const colW = (W - GAP * (cols - 1)) / cols;
       const colH = new Array(cols).fill(0);
 
@@ -5290,145 +5330,146 @@
     initPopover("privacy-btn", "privacy-panel");
 
     /* ════════════════════════════════════════════════════════════════
-     * FOCUS MODE
-     * ════════════════════════════════════════════════════════════════ */
-    const focusOverlay = document.getElementById("focus-mode");
-    const focusScroll  = document.getElementById("focus-scroll");
-    const focusCloseBtn = document.getElementById("focus-close");
+     * COLLAPSE TEXT PANEL
+     * ════════════════════════════════════════════════════════════════
+     * The button at the end of a project's tags row hides the text column
+     * so the images fill the width; the same button (now on the images)
+     * brings it back. Not remembered: every project opens with its text.
+     *
+     * Animation (same duration and curve as the nav bar):
+     *  - the images scale from their top-right corner — up to full width
+     *    when collapsing, back down when expanding (FLIP: the layout
+     *    switches at once, then a scale starting from the old size eases
+     *    to none, so only transform animates). At the bottom of a project
+     *    it's the bottom-right corner, so View next doesn't move;
+     *  - the text is shoved out to the left (collapsing) or slides back in
+     *    from the left (expanding). */
+    let textCollapsed = false;
+    let collapseAnims = [];
 
-    function openFocusMode() {
-      focusScroll.innerHTML = "";
+    function setTextCollapsed(on) {
+      textCollapsed = on;
+      // A click mid-animation: jump the running one to its end first.
+      // Only ones still running — finishing one that's already been
+      // cancelled would bring it back at its last frame (an invisible,
+      // held slide-out), leaving the panel stuck at zero opacity.
+      collapseAnims.forEach(a => {
+        if (a.playState === "running" || a.playState === "paused") { try { a.finish(); } catch (e) {} }
+      });
+      collapseAnims = [];
 
-      const right = document.getElementById("project-right");
-      if (!right || !right.children.length) return;
-
-      // Helper: clone a single media element for focus view.
-      //
-      // Videos need dataset.src as well as src. Off-screen clips are created
-      // with preload="none" and no src at all — the URL sits in dataset.src
-      // until videoHydrator swaps it in on approach. Reading only el.src
-      // therefore cloned an empty <video> for every clip the reader hadn't
-      // scrolled near yet, which is why some showed and some didn't. Images
-      // don't have this problem: they carry src from the start and lazy-load
-      // natively.
-      function cloneMedia(el) {
-        if (el.tagName === "IMG") {
-          const img = document.createElement("img");
-          img.src = el.currentSrc || el.src || el.dataset.src || "";
-          img.alt = el.alt || "";
-          img.draggable = false;
-          return img;
-        } else {
-          const vid = document.createElement("video");
-          const src = el.currentSrc || el.getAttribute("src") || el.dataset.src || "";
-          if (el.getAttribute("poster")) vid.poster = el.getAttribute("poster");
-          vid.autoplay = true;
-          vid.loop = true;
-          vid.muted = true;
-          vid.playsInline = true;
-          if (src) vid.src = src;
-          return vid;
-        }
+      const layout = document.querySelector("#page-project .project-layout");
+      const left   = layout && layout.querySelector(".project-left");
+      const right  = layout && layout.querySelector(".project-right");
+      const setButton = () => document.querySelectorAll(".collapse-btn").forEach(b => {
+        b.setAttribute("aria-expanded", on ? "false" : "true");
+        b.setAttribute("aria-label", on ? "Show text" : "Hide text");
+      });
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const wide   = window.matchMedia("(min-width: 861px)").matches;
+      if (!layout || !left || !right || reduce || !wide) {
+        document.querySelectorAll(".project-layout").forEach(l => l.classList.toggle("text-collapsed", on));
+        setButton();
+        return;
       }
 
-      // Build a focus grid row from a source .project-row-grid / .project-img-grid
-      function buildFocusRow(src) {
-        const mediaEls = Array.from(src.querySelectorAll("img, video"));
-        if (!mediaEls.length) return null;
-        const grid = document.createElement("div");
-        grid.className = "focus-grid-row";
-        if (src.classList.contains("project-row-grid") && src.style.gridTemplateColumns) {
-          grid.style.gridTemplateColumns = src.style.gridTemplateColumns;
-        } else {
-          grid.style.setProperty("--fcols", src.classList.contains("project-row-grid") ? mediaEls.length : 2);
-        }
-        mediaEls.forEach(el => grid.appendChild(cloneMedia(el)));
-        return grid;
+      layout.classList.add("settled", "collapsing");
+      clearTimeout(layout._collapsingTimer);
+      const rootCss = getComputedStyle(document.documentElement);
+      const DUR  = parseFloat(rootCss.getPropertyValue("--nav-dur")) || 400;
+      const EASE = rootCss.getPropertyValue("--nav-ease").trim() || "ease-in-out";
+
+      const before = right.getBoundingClientRect();
+      const scrollBefore = window.scrollY;   // read now: a shorter page gets its scroll clamped the moment the layout changes
+      const textW  = left.getBoundingClientRect().width;
+      const push   = textW + 40;   // far enough to clear the screen edge
+
+      if (on) {
+        // Keep the text on screen at its old width while it's shoved out.
+        left.style.width = textW + "px";
+        layout.classList.add("text-leaving");
       }
+      layout.classList.toggle("text-collapsed", on);
+      setButton();
 
-      // Reproduce a single project-right child as a focus item, mirroring the
-      // project's grouping — flush groups stay flush with only outer corners
-      // rounded, everything else keeps the normal gapped/rounded look.
-      function appendFocusChild(child) {
-        // Flush group → one flush container holding its items & rows flush
-        if (child.classList.contains("project-flush-group")) {
-          const groupItem = document.createElement("div");
-          groupItem.className = "focus-item focus-flush-group";
-          Array.from(child.children).forEach(gc => {
-            if (gc.classList.contains("project-row-grid") ||
-                gc.classList.contains("project-img-grid")) {
-              const row = buildFocusRow(gc);
-              if (row) groupItem.appendChild(row);
-            } else if (gc.querySelector(".book")) {
-              // A fresh, working book rather than a still of its first page.
-              groupItem.appendChild(buildBook(gc.querySelector(".book")._pages));
-            } else {
-              const el = gc.querySelector("img, video");
-              if (el) groupItem.appendChild(cloneMedia(el));
-            }
-          });
-          if (groupItem.children.length) focusScroll.appendChild(groupItem);
-          return;
+      let after = right.getBoundingClientRect();
+      // Normally the images scale about their top-right corner. But at the
+      // bottom of a project (the image column ends on screen, View next
+      // below it), the column's change in height would shove View next up
+      // or down and, when shrinking, cut the page short under you. There
+      // the bottom is the fixed point instead: the scroll moves by the
+      // change in height so View next stays exactly where it is, and the
+      // images scale about their bottom-right corner.
+      const atBottom = before.bottom < window.innerHeight;
+      if (atBottom) {
+        const dh = after.height - before.height;
+        const target = scrollBefore + dh;
+        // Lenis caches the page height; make it re-measure first, or it
+        // caps the scroll at the old height.
+        if (smoothScroll) {
+          if (smoothScroll.resize) smoothScroll.resize();
+          smoothScroll.scrollTo(target, { immediate: true, force: true });
         }
-
-        const isGrid = child.classList.contains("project-img-grid") ||
-                       child.classList.contains("project-row-grid");
-
-        const item = document.createElement("div");
-        item.className = "focus-item";
-
-        if (isGrid) {
-          const row = buildFocusRow(child);
-          if (!row) return;
-          item.appendChild(row);
-        } else if (child.querySelector(".book")) {
-          item.appendChild(buildBook(child.querySelector(".book")._pages));
-        } else {
-          // Single hero image or video
-          const el = child.querySelector("img, video");
-          if (!el) return;
-          item.appendChild(cloneMedia(el));
-        }
-
-        focusScroll.appendChild(item);
+        if (Math.abs(window.scrollY - target) > 1) window.scrollTo(0, target);
+        after = right.getBoundingClientRect();
       }
+      right.style.transformOrigin = atBottom ? "100% 100%" : "100% 0";
+      collapseAnims.push(right.animate(
+        [{ transform: `scale(${before.width / after.width})` }, { transform: "none" }],
+        { duration: DUR, easing: EASE }));
 
-      Array.from(right.children).forEach(appendFocusChild);
-
-      if (!focusScroll.children.length) return;
-
-      focusOverlay.classList.add("open");
-      lockScroll(true);
-      focusCloseBtn.focus({ preventScroll: true });
+      if (on) {
+        // fill: forwards holds the panel invisible until it's hidden for
+        // real; without it, it snapped back to full opacity for a frame
+        // at the end (a flash of the text and the button in their old spot).
+        const out = left.animate(
+          [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${-push}px)`, opacity: 0 }],
+          { duration: DUR, easing: EASE, fill: "forwards" });
+        const done = () => {
+          layout.classList.remove("text-leaving");
+          left.style.width = "";
+          // The button lands in the white strip: fade it in there, then let
+          // go of the held slide-out (the panel itself is now just the button).
+          if (textCollapsed) left.querySelectorAll(".collapse-btn").forEach(b =>
+            b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }));
+          out.cancel();
+        };
+        out.finished.then(done, done);
+        collapseAnims.push(out);
+      } else {
+        // Measured now that the panel is back at its normal width.
+        const back = left.getBoundingClientRect().width + 40;
+        collapseAnims.push(left.animate(
+          [{ transform: `translateX(${-back}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+          { duration: DUR, easing: EASE }));
+      }
+      // Hand the text column its transitions back once it's all settled.
+      layout._collapsingTimer = setTimeout(() => layout.classList.remove("collapsing"), DUR + 50);
+    }
+    /* Back to top: one smooth glide — eases in, cruises, eases out
+       (ease-in-out quart, the same curve as the nav bar). The time grows
+       with the distance but is capped, so long projects don't crawl and
+       short hops don't snap. Lenis does it where it's running; otherwise
+       (touch screens) a small frame-by-frame tween of the same curve. */
+    function glideToTop() {
+      const from = window.scrollY;
+      if (!from) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { window.scrollTo(0, 0); return; }
+      const duration = Math.min(1.6, 0.7 + from / 7000);   // seconds
+      const ease = t => (t < 0.5 ? 8 * t ** 4 : 1 - Math.pow(-2 * t + 2, 4) / 2);
+      if (smoothScroll) { smoothScroll.scrollTo(0, { duration, easing: ease }); return; }
+      const start = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - start) / (duration * 1000));
+        window.scrollTo(0, from * (1 - ease(t)));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     }
 
-    function closeFocusMode() {
-      focusOverlay.classList.remove("open");
-      lockScroll(false);
-      // Pause any videos to stop buffering
-      focusScroll.querySelectorAll("video").forEach(v => v.pause());
-      const btn = document.getElementById("focus-btn");
-      if (btn) btn.focus({ preventScroll: true });
-    }
-
-    // Wire up the close button
-    focusCloseBtn.addEventListener("click", closeFocusMode);
-    focusOverlay.addEventListener("click", e => {
-      if (e.target === focusOverlay) closeFocusMode();
-    });
-    focusScroll.addEventListener("click", e => {
-      if (!e.target.closest(".focus-item")) closeFocusMode();
-    });
-
-    // Wire up the Focus button (re-queried on each project load via delegation)
     document.addEventListener("click", e => {
-      if (e.target.closest("#focus-btn")) openFocusMode();
-    });
-
-    document.addEventListener("keydown", e => {
-      if (!focusOverlay.classList.contains("open")) return;
-      if (e.key === "Escape") closeFocusMode();
-      trapFocus(focusOverlay, e);
+      if (e.target.closest(".collapse-btn")) setTextCollapsed(!textCollapsed);
+      if (e.target.closest(".top-btn")) glideToTop();
     });
 
     /* ════════════════════════════════════════════════════════════════
@@ -5459,6 +5500,9 @@
       }))).observe(page, { childList: true, subtree: true });
     })();
 
+    // Safety net: never leave the home page hidden if routing fails.
+    setTimeout(() => document.documentElement.classList.remove("boot-deep", "boot-about"), 4000);
+
     // Handle redirect from 404.html (direct URL visits on GitHub Pages)
     const redirectPath = new URLSearchParams(window.location.search).get("p");
     if (redirectPath) {
@@ -5472,6 +5516,13 @@
       SITE_MANIFEST = m;
       restoreFromPath();
       renderNav();
+      // The right page is open now: let the home page show again (it's
+      // under About's solid overlay, or swapped out for a project).
+      // About opened by the deep link keeps its fade-in off (.about-instant,
+      // dropped when it's closed): otherwise removing boot-about would
+      // start the fade now, see-through for a moment over the home grid.
+      if (document.documentElement.classList.contains("boot-about")) aboutEl.classList.add("about-instant");
+      requestAnimationFrame(() => document.documentElement.classList.remove("boot-deep", "boot-about"));
 
       // Warm the archive cache in the background (skip if already on archive)
       if (currentPage !== "archive") {
@@ -5508,7 +5559,7 @@
     (function renderAbout() {
       const about = SITE.about;
       if (!about) return;
-      const ARROW = '<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2.5 9.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      const ARROW = '<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 10L10 2M10 2H4M10 2V8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
       // Text sits in .hl spans: the grey highlight behind each line.
       const hl = text => {
@@ -5624,6 +5675,15 @@
       document.fonts?.ready.then(measure);
     })();
 
+    // ?grid in the URL shows the 12-column site grid on top of the page.
+    if (new URLSearchParams(location.search).has("grid")) {
+      const overlay = document.createElement("div");
+      overlay.className = "grid-overlay";
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.innerHTML = "<span></span>".repeat(12);
+      document.body.appendChild(overlay);
+    }
+
     /* ════════════════════════════════════════════════════════════════
      * NAV HIDE ON SCROLL
      * ════════════════════════════════════════════════════════════════
@@ -5684,6 +5744,17 @@
           if (col) y = Math.min(0, Math.round(col.getBoundingClientRect().top - stickTop));
         }
         if (y !== stickY) { stickY = y; nav.style.setProperty("--stick-y", `${y}px`); }
+
+        // Back to top rides the same way at the other end: it's fixed 24px
+        // above the screen bottom, but never below the bottom of the
+        // project (text and images) — scrolling into View next carries it
+        // up with the project, like the keyword row.
+        const topBtn = document.querySelector("#page-project.active .top-btn");
+        const layoutEl = topBtn && topBtn.closest(".project-layout");
+        if (layoutEl) {
+          const ty = Math.min(0, Math.round(layoutEl.getBoundingClientRect().bottom - (window.innerHeight - 24)));
+          topBtn.style.translate = ty ? `0 ${ty}px` : "";
+        }
       };
 
       const read = (target) => {
