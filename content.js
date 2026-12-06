@@ -112,7 +112,6 @@ const SITE = {
    * contact:   label above, text shown, and where the link goes
    *            (mailto: for email, tel: for phone; web links open in a new tab)
    * software:  shown in two columns
-   * skills:    shown in one column next to software
    * ────────────────────────────────────────────────────────────── */
   about: {
     born: "2006-01-06",
@@ -135,10 +134,6 @@ const SITE = {
     software: [
       "Photoshop", "Illustrator", "InDesign", "After Effects",
       "Premiere Pro", "Blender", "Glyphs 4", "Figma",
-    ],
-
-    skills: [
-      "Graphic Design", "Motion Graphics", "3D Modeling", "Photography",
     ],
   },
 

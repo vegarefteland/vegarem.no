@@ -22,7 +22,7 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261205211011" crossorigin>
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261206182841" crossorigin>
   <!-- The image covers that come first on the home grid (01, 02 and 04
        are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
@@ -54,6 +54,25 @@
       font-style: normal;
       font-display: swap;
     }
+    /* TEST — TeX Gyre Heros (GUST e-foundry, GUST Font License: free to
+       use), from CTAN. A free Helvetica-style family. Regular covers
+       weights up to 500, Bold 600+. Remove these blocks and
+       'TeX Gyre Heros' in --font to go back to Geist. */
+    @font-face {
+      font-family: 'TeX Gyre Heros';
+      src: url('fonts/_test-texgyreheros-regular.otf') format('opentype');
+      font-weight: 100 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'TeX Gyre Heros';
+      src: url('fonts/_test-texgyreheros-bold.otf') format('opentype');
+      font-weight: 600 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
     /* Light is the default; dark/custom only apply when the user opts in.
        For custom mode we use var(--bg) so the JS-set color wins (the
        critical script in <head> sets --bg inline before first paint). */
@@ -138,7 +157,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261205211011";
+    var MANIFEST_V = "20261206182841";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -313,7 +332,7 @@
          and fonts/. Swapping this token is no longer enough on its own:
          a different family needs its own @font-face (or a Google Fonts
          link restored in <head>). */
-      --font:       'Geist', system-ui, sans-serif;
+      --font:       'TeX Gyre Heros', 'Geist', system-ui, sans-serif;  /* TEST: TeX Gyre Heros */
       --ease-out:   cubic-bezier(0.22, 1, 0.36, 1);
       /* Nav bar animation (collapse, hide, intro, name ↔ logo). */
       --nav-ease:   cubic-bezier(0.76, 0, 0.24, 1);   /* ease-in-out quart */
@@ -944,15 +963,16 @@
       margin-bottom: 0;
     }
 
+    /* Block, not flex: a flex box turns the grey highlight inside into a
+       block, which draws a little taller than the highlight elsewhere. */
     .entry {
-      display: flex;
-      gap: 10px;
+      display: block;
       font-size: 15px;
       line-height: var(--text-lh);
     }
 
     /* "Currently" entries run two lines each, so they need more air between
-       them than the one-line software/skills lists. */
+       them than the one-line software list. */
     #about-currently .entry + .entry { margin-top: var(--para-gap); }
     /* About only: text is indented to line up with the text inside the
        pill headings above it (12px pill padding + 1px border). */
@@ -997,6 +1017,7 @@
       font-weight: 400;
       line-height: var(--text-lh);
       color: var(--fg);
+      margin-bottom: 0;   /* label and value boxes touch */
     }
 
     .contact-item a {
@@ -1006,10 +1027,11 @@
       line-height: var(--text-lh);
       color: var(--fg);
       transition: opacity 200ms ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      /* Inline, not inline-flex: inside a flex box the grey highlight
+         became a block and drew taller than every other line's. */
+      display: inline;
     }
+    .contact-item { font-size: 15px; line-height: var(--text-lh); }   /* the link's line uses the same height as every other line */
     .contact-item a:hover { opacity: 0.5; }
     .contact-item a svg {
       width: 11px;
@@ -1024,8 +1046,8 @@
       grid-template-columns: 1fr 1fr;
       gap: 0 var(--gutter);   /* 3 + 3 columns */
     }
-    /* Software runs down in two columns of four, so it's no longer twice
-       the height of Skills next to it. Filled top-to-bottom, then across. */
+    /* Software runs down in two columns of four. Filled top-to-bottom,
+       then across. */
     .software-cols {
       display: grid;
       grid-template-rows: repeat(4, auto);
@@ -1033,18 +1055,17 @@
       grid-auto-columns: max-content;
       column-gap: 16px;
     }
-    /* List entries (Software, Skills) each get their own grey box with a
-       hairline of white between them, instead of the boxes touching and
-       stacking into a jagged staircase. */
-    #about-software .entry + .entry,
-    #about-skills .entry + .entry { margin-top: 4px; }
-    #about-software .entry .hl,
-    #about-skills .entry .hl { white-space: nowrap; }
-    /* Phones: Software and Skills stack instead of squeezing side by side
-       (which wrapped "Graphic Design" onto two lines). */
+    /* Stacked lines (list entries, label + value) sit directly on top of
+       each other, their grey boxes touching, like the contact block. */
+    #about-software .entry .hl { white-space: nowrap; }
     @media (max-width: 600px) {
       .skills-row { grid-template-columns: 1fr; }
-      #about-skills { margin-top: 32px; }
+    }
+    /* Phones and tablets: About uses the full width. Six of twelve grid
+       columns is a readable measure on a desktop, but on a phone it left
+       the text in a narrow strip with the right half empty. */
+    @media (max-width: 860px) {
+      .about-wrap { max-width: none; }
     }
 
 
@@ -2402,6 +2423,7 @@
     @media (max-width: 860px) {
       .project-layout > .project-left,
       .project-layout > .project-right { grid-column: 1 / -1; }   /* stacked */
+      .project-layout { row-gap: var(--gutter); }   /* space between the text above and the images below */
       .project-left { position: static; }
       .project-left.has-keywords { min-height: 0; }   /* stacked: just follow the text */
       .project-foot { padding-top: 16px; }
@@ -2495,9 +2517,6 @@
           <div class="software-cols" id="about-software"></div>
         </div>
 
-        <div class="section-block" id="about-skills">
-          <span class="section-tag">Skills</span>
-        </div>
       </div>
 
       <footer class="about-footer">
@@ -2525,7 +2544,7 @@
             </div>
             <div class="info-section">
               <p class="info-label">Last Updated</p>
-              <p class="info-text"><!--LAST_UPDATED-->Dec 5. 2026<!--/LAST_UPDATED--></p>
+              <p class="info-text"><!--LAST_UPDATED-->Dec 6. 2026<!--/LAST_UPDATED--></p>
             </div>
             <p class="info-version">v3.2</p>
           </div>
@@ -5692,8 +5711,6 @@
       });
       const software = document.getElementById("about-software");
       (about.software || []).forEach(t => software.appendChild(entry(t)));
-      const skills = document.getElementById("about-skills");
-      (about.skills || []).forEach(t => skills.appendChild(entry(t)));
 
       const grid = document.getElementById("about-contact-grid");
       (about.contact || []).forEach(({ label, text, url }) => {
