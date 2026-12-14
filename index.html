@@ -22,7 +22,7 @@
        list of which images exist, that shows the old set: new pictures
        missing, deleted ones still there. Must match the fetch below exactly,
        or the preload is thrown away and the file is fetched twice. -->
-  <link rel="preload" as="fetch" href="images/manifest.json?v=20261206182841" crossorigin>
+  <link rel="preload" as="fetch" href="images/manifest.json?v=20261214205416" crossorigin>
   <!-- The image covers that come first on the home grid (01, 02 and 04
        are videos). -->
   <link rel="preload" as="image" href="images/projects/03/cover.webp" fetchpriority="high">
@@ -54,25 +54,6 @@
       font-style: normal;
       font-display: swap;
     }
-    /* TEST — TeX Gyre Heros (GUST e-foundry, GUST Font License: free to
-       use), from CTAN. A free Helvetica-style family. Regular covers
-       weights up to 500, Bold 600+. Remove these blocks and
-       'TeX Gyre Heros' in --font to go back to Geist. */
-    @font-face {
-      font-family: 'TeX Gyre Heros';
-      src: url('fonts/_test-texgyreheros-regular.otf') format('opentype');
-      font-weight: 100 500;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'TeX Gyre Heros';
-      src: url('fonts/_test-texgyreheros-bold.otf') format('opentype');
-      font-weight: 600 900;
-      font-style: normal;
-      font-display: swap;
-    }
-
     /* Light is the default; dark/custom only apply when the user opts in.
        For custom mode we use var(--bg) so the JS-set color wins (the
        critical script in <head> sets --bg inline before first paint). */
@@ -157,7 +138,7 @@
     // The version below is rewritten on every commit by the pre-commit hook;
     // keep it identical to the preload href in <head> or the browser treats
     // them as two different files and downloads it twice.
-    var MANIFEST_V = "20261206182841";
+    var MANIFEST_V = "20261214205416";
     window.__manifest = fetch("images/manifest.json?v=" + MANIFEST_V)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
@@ -332,7 +313,7 @@
          and fonts/. Swapping this token is no longer enough on its own:
          a different family needs its own @font-face (or a Google Fonts
          link restored in <head>). */
-      --font:       'TeX Gyre Heros', 'Geist', system-ui, sans-serif;  /* TEST: TeX Gyre Heros */
+      --font:       'Geist', system-ui, sans-serif;
       --ease-out:   cubic-bezier(0.22, 1, 0.36, 1);
       /* Nav bar animation (collapse, hide, intro, name ↔ logo). */
       --nav-ease:   cubic-bezier(0.76, 0, 0.24, 1);   /* ease-in-out quart */
@@ -2544,7 +2525,7 @@
             </div>
             <div class="info-section">
               <p class="info-label">Last Updated</p>
-              <p class="info-text"><!--LAST_UPDATED-->Dec 6. 2026<!--/LAST_UPDATED--></p>
+              <p class="info-text"><!--LAST_UPDATED-->Dec 14. 2026<!--/LAST_UPDATED--></p>
             </div>
             <p class="info-version">v3.2</p>
           </div>
